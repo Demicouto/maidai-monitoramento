@@ -1,9 +1,4 @@
 // Substitui a API NestJS: CSV, normalização, IA (TensorFlow.js) e Firebase rodam no navegador.
-const FIREBASE_URL = "https://projeto-removido.firebaseio.com";
-// Chave web do Firebase: identifica o projeto e não é segredo; o acesso é regido pelas regras do banco.
-const FIREBASE_API_KEY = "CHAVE_REMOVIDA";
-const FIREBASE_CAMINHO = "Sistema/esp32_mestrado_01/atual";
-const FIREBASE_SOLAR = "Sistema/esp32_radiacao_02/atual";
 const COLUNAS = "Data,Hora,Voltagem_DC_PV1_V,Corrente_DC_PV1_A,Potencia_DC_PV1_W,Voltagem_AC_R_U_A_V,Corrente_AC_R_U_A_A,Frequencia_de_Saida_AC_R_Hz,Saida_CA_Potencia_Total_Ativa_W,Producao_acumulada_ativa_kWh,Producao_diaria_ativa_kWh,Temperatura_do_Radiador_AC_C,Estado_do_inversor,Chuva_hora_mm,Chuva_dia_mm,Temperatura_C,Umidade_porcentagem,Pressao_Pa,Solar_W_m2,Umi_Solo,Vel_Vento_Km_H,Vel_Max_Vento_Km_h,Dir_Vento_Graus,Classificacao".split(",");
 const ESTADOS = ["X", "Rede Conectada", "A verificar", "Suspensão", "Indefinido", "Inativo Noite"];
 const CLASSES = ["X", "Normal", "Sujo", "Sombreado 25%", "Sombreado 40%"];
@@ -124,34 +119,18 @@ const txt = (x) => (typeof x === "string" && x.trim() ? x : null);
 const bool = (x) => (typeof x === "boolean" ? x : null);
 const horaSP = (d) => new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "medium" }).format(d).replace(" ", "T") + "-03:00";
 
-// Login anônimo via REST, renovado antes de expirar.
-let sessao = { token: "", refresh: "", expira: 0 };
-async function tokenFirebase() {
-  if (sessao.token && Date.now() < sessao.expira - 60000) return sessao.token;
-  const k = encodeURIComponent(FIREBASE_API_KEY);
-  const [url, init] = sessao.refresh
-    ? [`https://securetoken.googleapis.com/v1/token?key=${k}`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: sessao.refresh }) }]
-    : [`https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${k}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ returnSecureToken: true }) }];
-  const r = await fetch(url, { ...init, signal: AbortSignal.timeout(10000) });
-  if (!r.ok) { sessao = { token: "", refresh: "", expira: 0 }; throw new Error(`login ${r.status}`); }
-  const d = await r.json();
-  sessao = { token: d.id_token ?? d.idToken, refresh: d.refresh_token ?? d.refreshToken, expira: Date.now() + Number(d.expires_in ?? d.expiresIn ?? 3600) * 1000 };
-  return sessao.token;
-}
-
-async function lerFirebase(caminho) {
-  const resp = await fetch(`${FIREBASE_URL}/${caminho}.json?auth=${encodeURIComponent(await tokenFirebase())}`, { signal: AbortSignal.timeout(10000), cache: "no-store" });
+// O proxy PHP guarda a chave e o login do Firebase; o navegador só recebe o JSON das medições.
+async function lerProxy() {
+  const resp = await fetch("api/sensores.php", { signal: AbortSignal.timeout(10000), cache: "no-store" });
   if (!resp.ok) throw new Error();
   return resp.json();
 }
 
 async function sensoresAtual() {
-  let dado;
+  let dado, solar;
   try {
-    dado = await lerFirebase(FIREBASE_CAMINHO);
+    ({ principal: dado, radiacao: solar } = await lerProxy());
   } catch { throw new Error("Não foi possível consultar as medições do Firebase."); }
-  // A radiação vem de outro ESP32; se falhar, as demais medições continuam.
-  const solar = await lerFirebase(FIREBASE_SOLAR).catch(() => null);
   if (dado === null || typeof dado !== "object" || Array.isArray(dado)) throw new Error("Nenhuma medição de sensores disponível.");
   const ts = Number.isSafeInteger(dado.timestamp_ms) && dado.timestamp_ms > 0 ? dado.timestamp_ms : null;
   const res = {
