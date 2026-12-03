@@ -3,6 +3,7 @@ const FIREBASE_URL = "https://projeto-removido.firebaseio.com";
 // Chave web do Firebase: identifica o projeto e não é segredo; o acesso é regido pelas regras do banco.
 const FIREBASE_API_KEY = "CHAVE_REMOVIDA";
 const FIREBASE_CAMINHO = "Sistema/esp32_mestrado_01/atual";
+const FIREBASE_SOLAR = "Sistema/esp32_radiacao_02/atual";
 const COLUNAS = "Data,Hora,Voltagem_DC_PV1_V,Corrente_DC_PV1_A,Potencia_DC_PV1_W,Voltagem_AC_R_U_A_V,Corrente_AC_R_U_A_A,Frequencia_de_Saida_AC_R_Hz,Saida_CA_Potencia_Total_Ativa_W,Producao_acumulada_ativa_kWh,Producao_diaria_ativa_kWh,Temperatura_do_Radiador_AC_C,Estado_do_inversor,Chuva_hora_mm,Chuva_dia_mm,Temperatura_C,Umidade_porcentagem,Pressao_Pa,Solar_W_m2,Umi_Solo,Vel_Vento_Km_H,Vel_Max_Vento_Km_h,Dir_Vento_Graus,Classificacao".split(",");
 const ESTADOS = ["X", "Rede Conectada", "A verificar", "Suspensão", "Indefinido", "Inativo Noite"];
 const CLASSES = ["X", "Normal", "Sujo", "Sombreado 25%", "Sombreado 40%"];
@@ -12,7 +13,7 @@ const nomeado = (catalogo, code) => ({ code, label: catalogo[code] ?? `Código d
 
 // ---------- CSV ----------
 const NUMERO = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
-export function lerCsv(texto) {
+function lerCsv(texto) {
   // shortcut: sem aspas/escape, o CSV do projeto não usa; trocar por parser completo se passar a usar.
   const linhas = texto.replace(/^﻿/, "").split(/\r?\n/).filter((l) => l.trim());
   const [cab, ...dados] = linhas.map((l) => l.split(",").map((c) => c.trim()));
@@ -36,7 +37,7 @@ export function lerCsv(texto) {
 }
 
 // ---------- Normalização (20 fórmulas do modelo) ----------
-export function normalizar(r) {
+function normalizar(r) {
   const v = [
     (Number(r.Hora) - 3) / 235904, r.Voltagem_DC_PV1_V / 149.2, r.Corrente_DC_PV1_A / 11.6, r.Potencia_DC_PV1_W / 1423.86,
     r.Voltagem_AC_R_U_A_V / 241.4, r.Corrente_AC_R_U_A_A / 5.9, r.Frequencia_de_Saida_AC_R_Hz / 60.11,
@@ -51,7 +52,7 @@ export function normalizar(r) {
 }
 
 // ---------- Séries ----------
-export function montarSeries(registros) {
+function montarSeries(registros) {
   const rows = [...registros].sort((a, b) => a.timestampMs - b.timestampMs);
   const cols = ["Potencia_DC_PV1_W", "Saida_CA_Potencia_Total_Ativa_W", "Solar_W_m2"];
   const dias = new Map();
@@ -138,25 +139,29 @@ async function tokenFirebase() {
   return sessao.token;
 }
 
+async function lerFirebase(caminho) {
+  const resp = await fetch(`${FIREBASE_URL}/${caminho}.json?auth=${encodeURIComponent(await tokenFirebase())}`, { signal: AbortSignal.timeout(10000), cache: "no-store" });
+  if (!resp.ok) throw new Error();
+  return resp.json();
+}
+
 async function sensoresAtual() {
   let dado;
   try {
-    const resp = await fetch(`${FIREBASE_URL}/${FIREBASE_CAMINHO}.json?auth=${encodeURIComponent(await tokenFirebase())}`, { signal: AbortSignal.timeout(10000), cache: "no-store" });
-    if (!resp.ok) throw new Error();
-    dado = await resp.json();
+    dado = await lerFirebase(FIREBASE_CAMINHO);
   } catch { throw new Error("Não foi possível consultar as medições do Firebase."); }
+  // A radiação vem de outro ESP32; se falhar, as demais medições continuam.
+  const solar = await lerFirebase(FIREBASE_SOLAR).catch(() => null);
   if (dado === null || typeof dado !== "object" || Array.isArray(dado)) throw new Error("Nenhuma medição de sensores disponível.");
-  // Indicador presente precisa ser true; sem indicador vale a validação numérica.
-  const ok = (f) => f === undefined || f === true;
-  const dht = ok(dado.dht_valido), ca = ok(dado.ca_valida), cc = ok(dado.cc_valida);
   const ts = Number.isSafeInteger(dado.timestamp_ms) && dado.timestamp_ms > 0 ? dado.timestamp_ms : null;
   const res = {
     timestamp_ms: ts, data: txt(dado.data), Hora: txt(dado.Hora),
-    Tensao_CA: ca ? num(dado.Tensao_CA) : null, Corrente_CA: ca ? num(dado.Corrente_CA) : null, Potencia_CA_W: ca ? num(dado.Potencia_CA_W) : null,
-    Potencia_Aparente_CA_VA: ca ? num(dado.Potencia_Aparente_CA_VA) : null, Fator_Potencia_CA: ca ? num(dado.Fator_Potencia_CA) : null, Energia_CA_kWh: ca ? num(dado.Energia_CA_kWh) : null,
-    Tensao_CC: cc ? num(dado.Tensao_CC) : null, Corrente_CC: cc ? num(dado.Corrente_CC) : null, Potencia_CC_W: cc ? num(dado.Potencia_CC_W) : null, Energia_CC_kWh: cc ? num(dado.Energia_CC_kWh) : null,
-    Temperatura_C: dht ? num(dado.Temperatura_C) : null, Umidade_pct: dht ? num(dado.Umidade_pct) : null,
+    Tensao_CA: num(dado.Tensao_CA), Corrente_CA: num(dado.Corrente_CA), Potencia_CA_W: num(dado.Potencia_CA_W),
+    Potencia_Aparente_CA_VA: num(dado.Potencia_Aparente_CA_VA), Fator_Potencia_CA: num(dado.Fator_Potencia_CA), Energia_CA_kWh: num(dado.Energia_CA_kWh),
+    Tensao_CC: num(dado.Tensao_CC), Corrente_CC: num(dado.Corrente_CC), Potencia_CC_W: num(dado.Potencia_CC_W), Energia_CC_kWh: num(dado.Energia_CC_kWh),
+    Temperatura_C: num(dado.Temperatura_C), Umidade_pct: num(dado.Umidade_pct),
     ca_valida: bool(dado.ca_valida), cc_valida: bool(dado.cc_valida), dht_valido: bool(dado.dht_valido),
+    Irradiancia_W_m2: num(solar?.Irradiancia_W_m2), Irradiacao_Diaria_Wh_m2: num(solar?.Irradiacao_Diaria_Wh_m2), Tensao_CMP3_mV: num(solar?.Tensao_CMP3_mV),
     source: { type: "firebase" }, registradoEm: ts === null ? null : horaSP(new Date(ts)), consultadoEm: horaSP(new Date()),
   };
   const medidas = ["Temperatura_C", "Umidade_pct", "Tensao_CA", "Corrente_CA", "Potencia_CA_W", "Potencia_Aparente_CA_VA", "Fator_Potencia_CA", "Energia_CA_kWh", "Tensao_CC", "Corrente_CC", "Potencia_CC_W", "Energia_CC_kWh"];

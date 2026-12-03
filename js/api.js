@@ -25,7 +25,6 @@ export function iniciarAtualizacao(caminho, exibir) {
   let consultando = false;
   let possuiDados = false;
   let encerrado = false;
-  let controlador;
   let intervalo;
 
   async function atualizar() {
@@ -36,7 +35,6 @@ export function iniciarAtualizacao(caminho, exibir) {
     mensagem.textContent = "Consultando a API…";
     mensagem.className = "api-status";
     mensagem.setAttribute("role", "status");
-    controlador = new AbortController();
     try {
       const dados = await Promise.race([consultar(caminho), new Promise((_, rej) => AbortSignal.timeout(15000).addEventListener("abort", () => rej(new DOMException("", "TimeoutError"))))]);
       if (encerrado) return;
@@ -67,7 +65,6 @@ export function iniciarAtualizacao(caminho, exibir) {
   window.addEventListener("pagehide", () => {
     encerrado = true;
     window.clearInterval(intervalo);
-    controlador?.abort();
   });
   window.addEventListener("pageshow", evento => { if (evento.persisted) iniciar(); });
   iniciar();

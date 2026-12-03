@@ -43,30 +43,6 @@
             <small class="api-source" id="api-source"></small>
           </div>
         </section>
-        <section class="charts-section" aria-label="Gráficos ilustrativos">
-          <div class="carousel-layout">
-            <article class="carousel-preview" aria-hidden="true">
-              <div><span class="preview-label">Anterior</span><h3 id="previous-chart-title"></h3></div>
-              <div class="mini-chart" id="previous-chart-preview"></div>
-            </article>
-
-            <article class="carousel-card" aria-live="polite">
-              <div class="carousel-card-heading">
-                <div><h2 id="chart-name"></h2><p id="chart-description"></p></div>
-                <div class="chart-legend" id="chart-legend"></div>
-              </div>
-              <div class="chart-canvas-wrap"><canvas id="performance-chart" role="img" aria-label="Gráfico ilustrativo"></canvas></div>
-              <div class="carousel-card-footer"><p id="chart-note"></p></div>
-              <button class="carousel-button carousel-previous" id="chart-previous" type="button" aria-label="Gráfico anterior"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span></button>
-              <button class="carousel-button carousel-next" id="chart-next" type="button" aria-label="Próximo gráfico"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
-            </article>
-
-            <article class="carousel-preview" aria-hidden="true">
-              <div><span class="preview-label">Próximo</span><h3 id="next-chart-title"></h3></div>
-              <div class="mini-chart" id="next-chart-preview"></div>
-            </article>
-          </div>
-        </section>
 
         <section aria-labelledby="sensor-status-title">
           <div class="section-heading"><h2 id="sensor-status-title">Estado do sistema</h2></div>
@@ -82,8 +58,9 @@
           <div class="metric-grid">
             <article class="metric-card"><div class="metric-top"><span class="metric-label">Temperatura do ambiente</span></div><div class="metric-value-row"><span class="metric-value" id="temperatura_C">--</span><span class="metric-unit">°C</span></div></article>
             <article class="metric-card"><div class="metric-top"><span class="metric-label">Umidade relativa do ar</span></div><div class="metric-value-row"><span class="metric-value" id="umidade_porcentagem">--</span><span class="metric-unit">%</span></div></article>
-            <article class="metric-card"><div class="metric-top"><span class="metric-label">Irradiação global</span></div><div class="metric-value-row"><span class="metric-value" id="solar_W_m2">--</span><span class="metric-unit">W/m²</span></div><span class="metric-foot">Não fornecida por esta fonte</span></article>
-            <article class="metric-card"><div class="metric-top"><span class="metric-label">Energia diária</span></div><div class="metric-value-row"><span class="metric-value" id="energia_diaria">--</span><span class="metric-unit">kWh</span></div><span class="metric-foot">Não fornecida por esta fonte</span></article>
+            <article class="metric-card"><div class="metric-top"><span class="metric-label">Irradiância solar</span></div><div class="metric-value-row"><span class="metric-value" id="solar_W_m2">--</span><span class="metric-unit">W/m²</span></div></article>
+            <article class="metric-card"><div class="metric-top"><span class="metric-label">Irradiação diária</span></div><div class="metric-value-row"><span class="metric-value" id="irradiacao_diaria">--</span><span class="metric-unit">Wh/m²</span></div></article>
+            <article class="metric-card"><div class="metric-top"><span class="metric-label">Tensão CMP3</span></div><div class="metric-value-row"><span class="metric-value" id="tensao_cmp3">--</span><span class="metric-unit">mV</span></div></article>
           </div>
         </section>
 
@@ -93,7 +70,9 @@
             <article class="metric-card"><div class="metric-top"><span class="metric-label">Tensão CA</span></div><div class="metric-value-row"><span class="metric-value" id="voltagem_AC_R_U_A_V">--</span><span class="metric-unit">V</span></div></article>
             <article class="metric-card"><div class="metric-top"><span class="metric-label">Corrente CA</span></div><div class="metric-value-row"><span class="metric-value" id="corrente_AC_R_U_A_A">--</span><span class="metric-unit">A</span></div></article>
             <article class="metric-card"><div class="metric-top"><span class="metric-label">Energia CA</span></div><div class="metric-value-row"><span class="metric-value" id="producao_diaria_ativa_kWh">--</span><span class="metric-unit">kWh</span></div></article>
-            <article class="metric-card"><div class="metric-top"><span class="metric-label">Potência CA</span></div><div class="metric-value-row"><span class="metric-value" id="saida_CA_Potencia_Total_Ativa_W">--</span><span class="metric-unit">W</span></div></article>
+            <article class="metric-card"><div class="metric-top"><span class="metric-label">Potência ativa CA estimada</span></div><div class="metric-value-row"><span class="metric-value" id="saida_CA_Potencia_Total_Ativa_W">--</span><span class="metric-unit">W</span></div></article>
+            <article class="metric-card"><div class="metric-top"><span class="metric-label">Potência aparente CA</span></div><div class="metric-value-row"><span class="metric-value" id="potencia_aparente">--</span><span class="metric-unit">VA</span></div></article>
+            <article class="metric-card"><div class="metric-top"><span class="metric-label">Fator de potência CA</span></div><div class="metric-value-row"><span class="metric-value" id="fator_potencia">--</span><span class="metric-unit"></span></div></article>
           </div>
         </section>
 
@@ -106,13 +85,11 @@
             <article class="metric-card"><div class="metric-top"><span class="metric-label">Potência CC</span></div><div class="metric-value-row"><span class="metric-value" id="potencia_DC_PV1_W">--</span><span class="metric-unit">W</span></div></article>
           </div>
         </section>
-        <footer class="page-footer">A previsão da IA e as métricas não fornecidas pelo endpoint de sensores permanecem indisponíveis.</footer>
+        <footer class="page-footer">A previsão da IA não está disponível para esta fonte.</footer>
       </div>
     </main>
   </div>
   <script src="js/menu.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <script src="js/graficos_carrossel.js"></script>
   <script type="module" src="js/models_sensor.js"></script>
 </body>
 </html>
