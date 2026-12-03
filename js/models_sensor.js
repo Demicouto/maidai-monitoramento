@@ -29,4 +29,4 @@ function exibir(dados) {
   preencher("api-source", `Fonte: Firebase · Medição: ${dados.registradoEm || "horário não informado"} · CA: ${validade(dados.ca_valida)} · CC: ${validade(dados.cc_valida)} · DHT: ${validade(dados.dht_valido)} · Consulta: ${dados.consultadoEm}`);
 }
 
-iniciarAtualizacao("/sensors/atual", exibir, 5);
+iniciarAtualizacao("/sensors/atual", exibir, 3);

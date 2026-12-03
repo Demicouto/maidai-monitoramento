@@ -27,20 +27,25 @@ export function iniciarAtualizacao(caminho, exibir, segundos = 30) {
   let encerrado = false;
   let intervalo;
 
-  async function atualizar() {
+  // Consulta automática, depois da primeira carga, não mostra "Consultando…" nem desativa o botão.
+  async function atualizar(automatica = false) {
     if (consultando || encerrado) return;
     consultando = true;
-    botao.disabled = true;
-    botao.textContent = "Atualizando…";
-    mensagem.textContent = "Consultando a API…";
-    mensagem.className = "api-status";
-    mensagem.setAttribute("role", "status");
+    if (!(automatica && possuiDados)) {
+      botao.disabled = true;
+      botao.textContent = "Atualizando…";
+      mensagem.textContent = "Consultando a API…";
+      mensagem.className = "api-status";
+      mensagem.setAttribute("role", "status");
+    }
     try {
       const dados = await Promise.race([consultar(caminho), new Promise((_, rej) => AbortSignal.timeout(15000).addEventListener("abort", () => rej(new DOMException("", "TimeoutError"))))]);
       if (encerrado) return;
       exibir(dados);
       possuiDados = true;
       mensagem.textContent = `Dados atualizados. Nova consulta a cada ${segundos} segundos.`;
+      mensagem.className = "api-status";
+      mensagem.setAttribute("role", "status");
       botao.textContent = "Atualizar";
     } catch (erro) {
       if (encerrado) return;
@@ -58,10 +63,10 @@ export function iniciarAtualizacao(caminho, exibir, segundos = 30) {
 
   function iniciar() {
     encerrado = false;
-    intervalo = window.setInterval(atualizar, segundos * 1000);
+    intervalo = window.setInterval(() => atualizar(true), segundos * 1000);
     atualizar();
   }
-  botao.addEventListener("click", atualizar);
+  botao.addEventListener("click", () => atualizar());
   window.addEventListener("pagehide", () => {
     encerrado = true;
     window.clearInterval(intervalo);
