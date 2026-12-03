@@ -1,0 +1,1087 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mai-Dai</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+/* Ordem da página: topo com filtro e botão do relatório, cartões de KPI, resumo, desempenho por dia
+   e depois os blocos de Geração, Elétrico DC, Elétrico AC, Clima e Inversor. */
+:root {
+  --page: #f6f7f5;
+  --surface: #fcfcfb;
+  --ink: #0b0b0b;
+  --ink-2: #52514e;
+  --muted: #898781;
+  --grid: #e1e0d9;
+  --axis: #c3c2b7;
+  --line: rgba(11,11,11,0.10);
+  --accent: #2a78d6;
+  --s-ac: #2a78d6;
+  --s-dc: #eb6834;
+  --s-solar: #eda100;
+  --s-temp: #e87ba4;
+  --s-agua: #1baf7a;
+  --s-pressao: #008300;
+  --s-vento: #6250d6;
+  --s-esp: #a8a69d;
+  --s-banda: #dcdad2;
+  --good: #0ca30c;
+  --warning: #fab219;
+  --critical: #d03b3b;
+  --font: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --page: #0d0d0d; --surface: #1a1a19; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #898781;
+    --grid: #2c2c2a; --axis: #383835; --line: rgba(255,255,255,0.10); --accent: #3987e5;
+    --s-ac: #3987e5; --s-dc: #d95926; --s-solar: #c98500; --s-temp: #d55181; --s-agua: #199e70;
+    --s-pressao: #0ca30c; --s-vento: #9085e9; --s-esp: #6e6c66; --s-banda: #33332f;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --page: #0d0d0d; --surface: #1a1a19; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #898781;
+  --grid: #2c2c2a; --axis: #383835; --line: rgba(255,255,255,0.10); --accent: #3987e5;
+  --s-ac: #3987e5; --s-dc: #d95926; --s-solar: #c98500; --s-temp: #d55181; --s-agua: #199e70;
+  --s-pressao: #0ca30c; --s-vento: #9085e9; --s-esp: #6e6c66; --s-banda: #33332f;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--page); color: var(--ink); font-family: var(--font); font-size: 14px; line-height: 1.45; }
+.wrap {
+  max-width: 1200px; margin: 0 auto;
+  padding-block: 24px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 16px;
+}
+header { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 24px; }
+.eyebrow { font-family: var(--mono); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 0 0 4px; }
+h1 { font-size: 26px; font-weight: 600; margin: 0; text-wrap: balance; }
+.sub { color: var(--ink-2); margin: 4px 0 0; }
+.acoes { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+.filtro { display: grid; gap: 4px; }
+.filtro label { font-size: 12px; color: var(--ink-2); }
+select {
+  font: inherit; color: var(--ink); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; min-width: 240px;
+}
+select:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn { font: inherit; font-weight: 500; border: 0; border-radius: 6px; padding: 9px 14px; background: var(--accent); color: #fff; cursor: pointer; }
+.btn:disabled { opacity: .5; cursor: wait; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; display: grid; gap: 2px; align-content: start; }
+.kpi .lbl { font-size: 12px; color: var(--ink-2); }
+.kpi .val { font-size: 24px; font-weight: 600; }
+.kpi .val small { font-size: 13px; font-weight: 500; color: var(--ink-2); margin-left: 3px; }
+.kpi .det { font-size: 12px; color: var(--muted); }
+.kpi.hero .val { font-size: 32px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px; min-width: 0; display: grid; gap: 8px; align-content: start; }
+.card h2 { font-size: 15px; font-weight: 600; margin: 0; }
+.card .nota { font-size: 12px; color: var(--muted); margin: 0; }
+.chart { position: relative; height: 220px; }
+.chart.big { height: 300px; }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.secao { font-family: var(--mono); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 8px 0 -4px; }
+.resumo p { margin: 0 0 8px; max-width: 80ch; }
+.resumo p:last-child { margin: 0; }
+.alertas { display: grid; gap: 6px; margin: 4px 0 0; padding: 0; list-style: none; }
+.alertas li { display: flex; gap: 8px; align-items: baseline; }
+.alertas li::before { content: "!"; flex: none; display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--critical); color: #fff; font-size: 12px; font-weight: 600; }
+.alertas li.ok::before { content: "✓"; background: var(--good); }
+.status-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.status-list li { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line); padding: 6px 0; }
+.status-list li:last-child { border-bottom: 0; }
+.status-list .dsc { display: block; font-size: 12px; color: var(--muted); }
+.num { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.barra { height: 6px; border-radius: 3px; background: var(--grid); overflow: hidden; margin-top: 4px; }
+.barra span { display: block; height: 100%; background: var(--s-ac); border-radius: 3px; }
+.estado { display: grid !important; grid-template-columns: 1fr auto; }
+.estado .barra { grid-column: 1 / -1; }
+.legenda { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--ink-2); }
+.legenda span { display: inline-flex; align-items: center; gap: 6px; }
+.legenda i { width: 14px; height: 3px; border-radius: 2px; background: var(--c); }
+.legenda i.tracejado { background: repeating-linear-gradient(90deg, var(--c) 0 4px, transparent 4px 7px); }
+.legenda i.alerta { height: 10px; width: 10px; border-radius: 2px; }
+.escolher { display: inline-flex; margin-top: 8px; padding: 8px 14px; border-radius: 6px; background: var(--accent); color: #fff; font-weight: 500; cursor: pointer; }
+.escolher[hidden] { display: none; }
+.escolher input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.escolher:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.erro { color: var(--critical); }
+.aviso { font-size: 12px; color: var(--ink-2); }
+.abas { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
+.abas button { font: inherit; font-weight: 500; color: var(--ink-2); background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px 12px; cursor: pointer; margin-bottom: -1px; }
+.abas button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.painel { display: grid; gap: 16px; }
+.painel[hidden] { display: none; }
+.params { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px 14px; }
+.params label { display: grid; gap: 3px; font-size: 12px; color: var(--ink-2); }
+.params input[type=number] { font: inherit; font-family: var(--mono); color: var(--ink); background: var(--page); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; width: 100%; }
+.params label.check { display: flex; align-items: center; gap: 8px; }
+.params h3 { grid-column: 1 / -1; font-size: 12px; font-weight: 600; margin: 6px 0 0; color: var(--ink); }
+.params h3 span { font-weight: 400; color: var(--muted); }
+.btn2 { font: inherit; font-size: 12px; border: 1px solid var(--line); background: var(--page); color: var(--ink); border-radius: 6px; padding: 6px 10px; cursor: pointer; }
+.btn2:focus-visible, .abas button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.linha-btns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.formulas { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+.formulas li { max-width: 90ch; }
+.destaque { border-left: 3px solid var(--warning); padding: 8px 12px; background: var(--page); border-radius: 4px; font-size: 13px; margin: 0; }
+.destaque p { margin: 0 0 6px; } .destaque p:last-child { margin: 0; }
+@media (max-width: 900px) { .grid3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) {
+  .grid2, .grid3 { grid-template-columns: 1fr; }
+  select { min-width: 0; width: 100%; } .filtro, .acoes, .btn { width: 100%; }
+}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <div>
+      <p class="eyebrow"><a href="tela_inicial.html">← Voltar à visão geral</a> · Monitoramento · inversor e estação meteorológica</p>
+      <h1>Mai-Dai</h1>
+      <p class="sub" id="periodo">Carregando dados…</p>
+      <label class="escolher" id="escolher" hidden>Escolher o arquivo CSV
+        <input type="file" id="arquivo" accept=".csv,text/csv">
+      </label>
+    </div>
+    <div class="acoes">
+      <div class="filtro">
+        <label for="filtro">Período</label>
+        <select id="filtro"></select>
+      </div>
+      <button class="btn" id="gerar" type="button" disabled>Gerar relatório PDF</button>
+    </div>
+  </header>
+  <p class="aviso" id="aviso-pdf" hidden></p>
+  <nav class="abas" role="tablist" aria-label="Seções do dashboard">
+    <button role="tab" type="button" aria-selected="true" data-aba="aba-mon">Monitoramento</button>
+    <button role="tab" type="button" aria-selected="false" data-aba="aba-prev">Previsão e custos</button>
+  </nav>
+
+  <div class="painel" id="aba-mon">
+  <p class="aviso" id="nota-seq" hidden>Em "Todos os períodos" os gráficos de linha mostram as leituras em sequência: os intervalos sem dados entre os blocos foram removidos, e cada marca no eixo é o início de um bloco.</p>
+
+  <section class="kpis" aria-label="Indicadores do período">
+    <div class="kpi hero"><span class="lbl">Energia gerada</span><span class="val" id="k-energia">–</span><span class="det">Contador diário do inversor</span></div>
+    <div class="kpi"><span class="lbl">Potência AC de pico</span><span class="val" id="k-pico">–</span><span class="det" id="k-pico-quando">&nbsp;</span></div>
+    <div class="kpi"><span class="lbl">Eficiência DC → AC</span><span class="val" id="k-efic">–</span><span class="det">Energia de saída ÷ energia dos painéis</span></div>
+    <div class="kpi"><span class="lbl">Irradiação máxima</span><span class="val" id="k-irr">–</span><span class="det" id="k-irr-quando">&nbsp;</span></div>
+    <div class="kpi"><span class="lbl">Temperatura média</span><span class="val" id="k-temp">–</span><span class="det" id="k-temp-faixa">&nbsp;</span></div>
+    <div class="kpi"><span class="lbl">Inversor ligado</span><span class="val" id="k-ligado">–</span><span class="det">Leituras fora do estado 5</span></div>
+  </section>
+
+  <section class="card resumo">
+    <h2>Resumo automático do período</h2>
+    <div id="resumo"></div>
+    <ul class="alertas" id="alertas"></ul>
+  </section>
+
+  <p class="secao">Desempenho por dia · todos os períodos</p>
+  <div class="grid2">
+    <section class="card">
+      <h2>Energia gerada por dia (kWh)</h2>
+      <div class="chart"><canvas id="c-energia-dia" aria-label="Barras com a energia gerada em cada dia"></canvas></div>
+      <div class="legenda" id="leg-dia"></div>
+    </section>
+    <section class="card">
+      <h2>Rendimento por dia (kWh gerado por kWh/m² de sol)</h2>
+      <div class="chart"><canvas id="c-rend-dia" aria-label="Barras com o rendimento de cada dia"></canvas></div>
+      <p class="nota">Divide a energia pelo sol recebido, então dias nublados não parecem falha. Barras em vermelho ficaram abaixo de 60% da mediana.</p>
+    </section>
+  </div>
+
+  <p class="secao">Geração</p>
+  <section class="card">
+    <h2>Potência dos painéis (DC) e de saída (AC), em W</h2>
+    <div class="legenda"><span><i style="--c:var(--s-dc)"></i>Painéis (DC)</span><span><i style="--c:var(--s-ac)"></i>Saída do inversor (AC)</span></div>
+    <div class="chart big"><canvas id="c-potencia" aria-label="Linhas da potência DC e AC ao longo do tempo"></canvas></div>
+    <p class="nota">A distância entre as duas linhas é a perda na conversão do inversor.</p>
+  </section>
+  <div class="grid2">
+    <section class="card">
+      <h2>Produção acumulada do inversor (kWh)</h2>
+      <div class="chart"><canvas id="c-acumulada" aria-label="Linha da produção acumulada"></canvas></div>
+      <p class="nota">Contador total do inversor. Sem leitura enquanto o inversor está desligado.</p>
+    </section>
+    <section class="card">
+      <h2>Irradiação × Potência AC</h2>
+      <div class="chart"><canvas id="c-disp" aria-label="Dispersão entre irradiação e potência AC"></canvas></div>
+      <p class="nota">Pontos abaixo da nuvem principal indicam perda: sujeira, sombra ou falha.</p>
+    </section>
+  </div>
+
+  <p class="secao">Elétrico · painéis (DC)</p>
+  <div class="grid2">
+    <section class="card">
+      <h2>Tensão DC dos painéis (V)</h2>
+      <div class="chart"><canvas id="c-vdc" aria-label="Linha da tensão DC"></canvas></div>
+    </section>
+    <section class="card">
+      <h2>Corrente DC dos painéis (A)</h2>
+      <div class="chart"><canvas id="c-idc" aria-label="Linha da corrente DC"></canvas></div>
+    </section>
+  </div>
+
+  <p class="secao">Elétrico · saída do inversor (AC)</p>
+  <div class="grid2">
+    <section class="card">
+      <h2>Tensão AC de saída (V)</h2>
+      <div class="chart"><canvas id="c-vac" aria-label="Linha da tensão AC"></canvas></div>
+    </section>
+    <section class="card">
+      <h2>Corrente AC de saída (A)</h2>
+      <div class="chart"><canvas id="c-iac" aria-label="Linha da corrente AC"></canvas></div>
+    </section>
+    <section class="card">
+      <h2>Frequência de saída (Hz)</h2>
+      <div class="chart"><canvas id="c-freq" aria-label="Linha da frequência de saída"></canvas></div>
+      <p class="nota">A rede brasileira trabalha em 60 Hz. O eixo mostra de 59,8 a 60,2 Hz.</p>
+    </section>
+    <section class="card">
+      <h2>Temperatura do radiador do inversor (°C)</h2>
+      <div class="chart"><canvas id="c-trad" aria-label="Linha da temperatura do radiador"></canvas></div>
+    </section>
+  </div>
+
+  <p class="secao">Clima · estação meteorológica</p>
+  <div class="grid2">
+    <section class="card">
+      <h2>Irradiação solar (W/m²)</h2>
+      <div class="chart"><canvas id="c-solar" aria-label="Linha da irradiação solar"></canvas></div>
+    </section>
+    <section class="card">
+      <h2>Temperatura ambiente (°C)</h2>
+      <div class="chart"><canvas id="c-temp" aria-label="Linha da temperatura ambiente"></canvas></div>
+    </section>
+    <section class="card">
+      <h2>Umidade relativa (%)</h2>
+      <div class="chart"><canvas id="c-umid" aria-label="Linha da umidade relativa"></canvas></div>
+    </section>
+    <section class="card">
+      <h2>Pressão atmosférica (hPa)</h2>
+      <div class="chart"><canvas id="c-press" aria-label="Linha da pressão atmosférica"></canvas></div>
+      <p class="nota">A coluna se chama Pressao_Pa, mas os valores (cerca de 1014) estão em hPa.</p>
+    </section>
+    <section class="card">
+      <h2>Vento (km/h)</h2>
+      <div class="legenda"><span><i style="--c:var(--s-vento)"></i>Velocidade</span><span><i class="tracejado" style="--c:var(--s-vento)"></i>Rajada máxima</span></div>
+      <div class="chart"><canvas id="c-vento" aria-label="Linhas da velocidade e da rajada do vento"></canvas></div>
+    </section>
+    <section class="card">
+      <h2>Direção do vento (leituras por direção)</h2>
+      <div class="chart"><canvas id="c-dir" aria-label="Barras com a quantidade de leituras por direção do vento"></canvas></div>
+      <p class="nota">De onde o vento vem: N = norte, L = leste, S = sul, O = oeste.</p>
+    </section>
+    <section class="card">
+      <h2>Chuva (mm)</h2>
+      <div class="legenda"><span><i style="--c:var(--s-agua)"></i>Acumulado do dia</span><span><i class="tracejado" style="--c:var(--s-agua)"></i>Última hora</span></div>
+      <div class="chart"><canvas id="c-chuva" aria-label="Linhas da chuva por hora e acumulada no dia"></canvas></div>
+    </section>
+    <section class="card">
+      <h2>Qualidade dos dados</h2>
+      <ul class="status-list" id="qualidade"></ul>
+    </section>
+  </div>
+
+  <p class="secao">Inversor</p>
+  <section class="card">
+    <h2>Estado do inversor</h2>
+    <ul class="status-list" id="estados"></ul>
+    <p class="nota">O significado dos estados foi deduzido dos dados. Vale confirmar no manual do inversor.</p>
+  </section>
+  </div>
+
+  <div class="painel" id="aba-prev" hidden>
+  <section class="kpis" aria-label="Indicadores de previsão e custo">
+    <div class="kpi hero"><span class="lbl">Gerado ÷ esperado no período</span><span class="val" id="p-pct">–</span><span class="det">Energia real ÷ esperada pelo sol</span></div>
+    <div class="kpi"><span class="lbl">Energia perdida no período</span><span class="val" id="p-perda">–</span><span class="det" id="p-perda-rs">&nbsp;</span></div>
+    <div class="kpi"><span class="lbl">Perda projetada</span><span class="val" id="p-proj">–</span><span class="det" id="p-proj-det">&nbsp;</span></div>
+  </section>
+
+  <p class="secao">Previsão · modelo de potência esperada</p>
+  <section class="card">
+    <h2>Energia esperada × real por dia (kWh)</h2>
+    <div class="legenda"><span><i class="alerta" style="--c:var(--s-esp)"></i>Esperada pelo sol</span><span><i class="alerta" style="--c:var(--s-ac)"></i>Real</span><span><i class="alerta" style="--c:var(--critical)"></i>Real abaixo de 60% do esperado</span></div>
+    <div class="chart"><canvas id="c-prev-dia" aria-label="Barras da energia esperada e real por dia"></canvas></div>
+    <p class="nota" id="nota-modelo"></p>
+  </section>
+  <div class="grid2">
+    <section class="card">
+      <h2 id="t-curva">Curva prevista do dia (W)</h2>
+      <div class="legenda"><span><i class="alerta" style="--c:var(--s-banda)"></i>Faixa dos dias normais</span><span><i style="--c:var(--s-esp)"></i>Mediana dos dias normais</span><span><i class="tracejado" style="--c:var(--s-solar)"></i>Esperada com o sol do dia</span><span><i style="--c:var(--s-ac)"></i>Real</span></div>
+      <div class="chart"><canvas id="c-prev-curva" aria-label="Curva de potência por hora: faixa típica, esperada e real"></canvas></div>
+      <p class="nota">Potência média de cada hora. Mostra o último dia do período escolhido no filtro.</p>
+    </section>
+    <section class="card">
+      <h2>Produção acumulada projetada (kWh)</h2>
+      <div class="legenda"><span><i class="alerta" style="--c:var(--s-ac)"></i>Contador real</span><span><i class="tracejado" style="--c:var(--good)"></i>Ritmo normal</span><span><i class="tracejado" style="--c:var(--critical)"></i>Ritmo atual</span></div>
+      <div class="chart"><canvas id="c-prev-acum" aria-label="Produção acumulada real e projeções no ritmo normal e no atual"></canvas></div>
+      <p class="nota" id="nota-acum"></p>
+    </section>
+  </div>
+
+  <p class="secao">Custo financeiro dos erros da IA</p>
+  <section class="card">
+    <h2>Premissas (pode editar, tudo recalcula)</h2>
+    <div class="params" id="params"></div>
+    <div class="linha-btns">
+      <button class="btn2" type="button" id="usina-padrao">Usina padrão (20 placas, 45 kWh/dia)</button>
+      <button class="btn2" type="button" id="usina-real">Usina real do CSV</button>
+      <span class="aviso" id="usina-aviso"></span>
+    </div>
+    <div class="destaque">
+      <p><b>Revisão das suposições.</b> 1) No falso negativo do inversor o conserto não entra como custo do erro, porque ele acontece com ou sem IA. Conta só a energia perdida nos dias a mais parado. Marque a opção acima para ver o cenário do grupo, que soma o conserto. 2) A usina padrão gera 45 kWh/dia, mas a usina do CSV gera cerca de <span id="real-dia">–</span> kWh/dia. Use os botões para trocar. 3) Os R$ 1.500 do inversor são a média simples de conserto (R$ 750) e troca (R$ 2.250), ou seja, 50% de chance para cada.</p>
+    </div>
+  </section>
+  <section class="card">
+    <h2>Custo de cada erro (R$)</h2>
+    <div class="chart"><canvas id="c-custo-unit" aria-label="Barras com o custo de cada tipo de erro"></canvas></div>
+    <p class="nota">FP = alarme falso. FN = problema real que a IA não avisou.</p>
+  </section>
+  <section class="card">
+    <h2>Como cada valor é calculado</h2>
+    <ul class="formulas" id="formulas"></ul>
+  </section>
+  </div>
+</div>
+
+<script>
+// Local: API em outra porta. Hospedado: /api no mesmo domínio (proxy).
+const CSV = "data/dados.csv";
+let dados = [], diario = [], charts = {};
+
+// Funções pequenas que uso o tempo todo: formatar número no padrão BR, montar data, somar, média...
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const fmt = (v, d = 0) => v == null || isNaN(v) ? "–" : v.toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
+const p2 = n => String(n).padStart(2, "0");
+const fmtHora = t => { const d = new Date(t); return `${p2(d.getHours())}:${p2(d.getMinutes())}`; };
+const fmtDia = t => { const d = new Date(t); return `${p2(d.getDate())}/${p2(d.getMonth() + 1)}`; };
+const fmtData = t => { const d = new Date(t); return `${p2(d.getDate())}/${p2(d.getMonth() + 1)}/${d.getFullYear()}`; };
+const chave = t => { const d = new Date(t); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`; };
+const soma = a => a.reduce((s, v) => s + (v || 0), 0);
+const media = a => { const v = a.filter(x => x != null); return v.length ? soma(v) / v.length : null; };
+const maior = (rows, campo) => rows.filter(d => d[campo] != null).reduce((a, d) => (a == null || d[campo] > a[campo]) ? d : a, null);
+const mediana = a => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : null; };
+const DIRECOES = ["N", "NE", "L", "SE", "S", "SO", "O", "NO"];
+const DIR_NOME = { N: "norte", NE: "nordeste", L: "leste", SE: "sudeste", S: "sul", SO: "sudoeste", O: "oeste", NO: "noroeste" };
+const ESTADOS = {
+  1: ["Gerando", "Potência média de cerca de 340 W, com sol"],
+  2: ["Espera / partida", "Ligado com pouco sol, quase sem potência"],
+  3: ["Espera / partida", "Ligado com pouco sol, quase sem potência"],
+  5: ["Desligado", "Todas as medições elétricas zeradas, só sem sol"]
+};
+
+// Leitura do CSV com o Papa Parse
+// Cuidado: Data e Hora têm que ser lidas como texto. Se virar número, "000003" vira 3 e a hora se perde.
+const opcoes = {
+  header: true, skipEmptyLines: true,
+  dynamicTyping: col => col !== "Data" && col !== "Hora",
+  complete: r => {
+    if (!r.data.length || !("Data" in r.data[0]) || !("Saida_CA_Potencia_Total_Ativa_W" in r.data[0]))
+      return falhou("O arquivo não tem as colunas esperadas (Data, Hora, Saida_CA_Potencia_Total_Ativa_W…).");
+    preparar(r.data);
+    if (!document.getElementById("pr-tarifa")) montarParams();
+    montarFiltro();
+    document.getElementById("escolher").hidden = true;
+    document.getElementById("gerar").disabled = false;
+    render();
+  },
+  error: () => falhou(`Não consegui carregar o CSV da API. Escolha o arquivo abaixo.`)
+};
+function falhou(msg) {
+  document.getElementById("periodo").innerHTML = `<span class="erro">${msg}</span>`;
+  document.getElementById("escolher").hidden = false;
+}
+Papa.parse(CSV, { ...opcoes, download: true });
+document.getElementById("arquivo").addEventListener("change", e => {
+  const f = e.target.files[0];
+  if (f) Papa.parse(f, opcoes);
+});
+
+// Aqui eu deixo cada linha do CSV mais fácil de usar: nomes curtos, data de verdade e o intervalo entre leituras
+function preparar(linhas) {
+  dados = linhas.map(l => {
+    const d = String(l.Data).padStart(8, "0"), h = String(l.Hora).padStart(6, "0");
+    const t = new Date(+d.slice(4, 8), +d.slice(2, 4) - 1, +d.slice(0, 2), +h.slice(0, 2), +h.slice(2, 4), +h.slice(4, 6)).getTime();
+    const desligado = l.Estado_do_inversor === 5;
+    const nivel = v => desligado ? null : v;   // com o inversor desligado (estado 5) o zero não é medição, então deixo vazio
+    return {
+      t, bloco: l.Classificacao, estado: l.Estado_do_inversor,
+      vdc: nivel(l.Voltagem_DC_PV1_V), idc: l.Corrente_DC_PV1_A, pdc: l.Potencia_DC_PV1_W,
+      vac: nivel(l.Voltagem_AC_R_U_A_V), iac: l.Corrente_AC_R_U_A_A, freq: nivel(l.Frequencia_de_Saida_AC_R_Hz),
+      pac: l.Saida_CA_Potencia_Total_Ativa_W, acum: nivel(l.Producao_acumulada_ativa_kWh), diaria: nivel(l.Producao_diaria_ativa_kWh),
+      trad: nivel(l.Temperatura_do_Radiador_AC_C),
+      chuvaH: l.Chuva_hora_mm, chuvaD: l.Chuva_dia_mm, temp: l.Temperatura_C, umid: l.Umidade_porcentagem,
+      press: l.Pressao_Pa, solar: l.Solar_W_m2, solo: l.Umi_Solo,
+      vento: l.Vel_Vento_Km_H, rajada: l.Vel_Max_Vento_Km_h, dir: l.Dir_Vento_Graus
+    };
+  }).filter(d => !isNaN(d.t)).sort((a, b) => a.t - b.t);
+
+  // Quanto tempo passou desde a leitura anterior (em horas). Serve pra transformar potência em energia.
+  // Limitei em 15 min pra não contar um buraco grande nos dados como se fosse geração.
+  const passos = {};
+  dados.forEach((d, i) => {
+    const ant = dados[i - 1];
+    d.dt = ant && ant.bloco === d.bloco ? Math.min((d.t - ant.t) / 3600e3, 0.25) : null;
+    if (d.dt) (passos[d.bloco] ||= []).push(d.dt);
+  });
+  dados.forEach(d => { if (d.dt == null) d.dt = mediana(passos[d.bloco] || [1 / 60]); });
+
+  // Totais de cada dia. Usa o arquivo inteiro, não só o período escolhido, pra dar pra comparar os dias.
+  const porDia = {};
+  dados.forEach(d => (porDia[chave(d.t)] ||= []).push(d));
+  diario = Object.entries(porDia).map(([k, rows]) => {
+    const energia = Math.max(0, ...rows.map(d => d.diaria || 0));
+    const sol = soma(rows.map(d => d.solar * d.dt)) / 1000;
+    return { k, t: rows[0].t, energia, sol, rend: sol >= 1 ? energia / sol : null };
+  }).filter(d => d.sol >= 1);   // dias que só têm madrugada (sem sol) não entram na comparação
+  const med = mediana(diario.map(d => d.rend));
+  diario.forEach(d => d.baixo = d.rend < 0.6 * med);
+  prever();
+}
+
+// O arquivo vem em 4 blocos de datas (coluna Classificacao). No filtro cada bloco vira uma opção,
+// e o bloco maior também pode ser visto dia por dia.
+function montarFiltro() {
+  const sel = document.getElementById("filtro");
+  sel.innerHTML = "";
+  sel.add(new Option(`Todos os períodos (${dados.length} leituras)`, "todos"));
+  const blocos = {};
+  dados.forEach(d => (blocos[d.bloco] ||= []).push(d));
+  Object.entries(blocos).sort((a, b) => a[1][0].t - b[1][0].t).forEach(([b, rows]) => {
+    const ini = rows[0].t, fim = rows[rows.length - 1].t;
+    const dias = [...new Set(rows.map(d => chave(d.t)))];
+    const passo = Math.round(mediana(rows.map(d => d.dt)) * 60);
+    const nome = (fim - ini) > 2 * 864e5 ? `${fmtDia(ini)} a ${fmtData(fim)}` : fmtData(ini);
+    const g = document.createElement("optgroup");
+    g.label = `Bloco ${b} · leituras a cada ${passo} min`;
+    g.appendChild(new Option(nome, "b:" + b));
+    if (dias.length > 3) dias.forEach(k => { const [a, m, dd] = k.split("-"); g.appendChild(new Option(`   ${dd}/${m}/${a}`, "d:" + k)); });
+    sel.appendChild(g);
+  });
+  const primeiro = Object.entries(blocos).sort((a, b) => a[1][0].t - b[1][0].t)[0][0];
+  sel.value = "b:" + primeiro;
+  sel.onchange = render;
+}
+
+function filtrados() {
+  const v = document.getElementById("filtro").value;
+  if (v === "todos") return dados;
+  if (v.startsWith("b:")) return dados.filter(d => String(d.bloco) === v.slice(2));
+  return dados.filter(d => chave(d.t) === v.slice(2));
+}
+
+// Todas as contas do período escolhido ficam aqui, porque a tela e o PDF usam os mesmos números
+function calcular(rows) {
+  const dias = {};
+  rows.forEach(d => { const k = chave(d.t); dias[k] = Math.max(dias[k] || 0, d.diaria || 0); });
+  const eAC = soma(rows.map(d => d.pac * d.dt)), eDC = soma(rows.map(d => d.pdc * d.dt));
+  const temps = rows.map(d => d.temp).filter(v => v != null);
+  const dirCont = DIRECOES.map((_, i) => rows.filter(d => Math.round(d.dir / 45) % 8 === i).length);
+  const diasP = diario.filter(d => rows.some(r => chave(r.t) === d.k));
+  const seq = document.getElementById("filtro").value === "todos";
+  const inicios = rows.map((d, i) => i === 0 || d.bloco !== rows[i - 1].bloco ? i : -1).filter(i => i >= 0);
+  return {
+    rows, seq, inicios, ini: rows[0].t, fim: rows[rows.length - 1].t,
+    energia: soma(Object.values(dias)), dias: Object.keys(dias).length,
+    pico: maior(rows, "pac"), irr: maior(rows, "solar"), efic: eDC ? eAC / eDC * 100 : null,
+    tMed: media(temps), tMin: Math.min(...temps), tMax: Math.max(...temps),
+    umid: media(rows.map(d => d.umid)), press: media(rows.map(d => d.press)),
+    vento: media(rows.map(d => d.vento)), rajada: maior(rows, "rajada"),
+    dirPred: DIRECOES[dirCont.indexOf(Math.max(...dirCont))], dirCont,
+    chuva: soma(Object.values(rows.reduce((o, d) => (o[chave(d.t)] = Math.max(o[chave(d.t)] || 0, d.chuvaD || 0), o), {}))),
+    ligado: rows.filter(d => d.estado !== 5).length / rows.length * 100,
+    tradMax: maior(rows, "trad"),
+    freqFora: rows.filter(d => d.freq != null && (d.freq < 59.5 || d.freq > 60.5)).length,
+    vacMin: Math.min(...rows.map(d => d.vac).filter(v => v != null)), vacMax: Math.max(...rows.map(d => d.vac).filter(v => v != null)),
+    soloZero: rows.every(d => !d.solo),
+    diasBaixos: diasP.filter(d => d.baixo), diasP
+  };
+}
+
+// Monta o texto do resumo a partir dos números. O mesmo texto aparece na tela e vai pro PDF.
+function textos(c) {
+  const p = [];
+  p.push(`Período de ${fmtData(c.ini)} ${fmtHora(c.ini)} a ${fmtData(c.fim)} ${fmtHora(c.fim)}, com ${fmt(c.rows.length)} leituras. ` +
+    `A usina gerou ${fmt(c.energia, 1)} kWh em ${c.dias} ${c.dias === 1 ? "dia" : "dias"}, segundo o contador do inversor. ` +
+    (c.pico && c.pico.pac > 0 ? `O pico de potência foi de ${fmt(c.pico.pac)} W em ${fmtData(c.pico.t)} às ${fmtHora(c.pico.t)}. ` : "Não houve geração no período. ") +
+    (c.efic != null ? `A eficiência de conversão do inversor (energia AC ÷ energia DC) foi de ${fmt(c.efic, 1)}%.` : ""));
+  p.push(`O inversor ficou ligado em ${fmt(c.ligado, 1)}% das leituras. Nas demais ficou no estado 5 (desligado), sempre em horários sem sol.` +
+    (c.tradMax ? ` A temperatura máxima do radiador foi de ${fmt(c.tradMax.trad, 1)} °C.` : ""));
+  p.push(`No clima, a irradiação máxima foi de ${fmt(c.irr ? c.irr.solar : null)} W/m² e a temperatura média de ${fmt(c.tMed, 1)} °C ` +
+    `(mínima de ${fmt(c.tMin, 1)} °C e máxima de ${fmt(c.tMax, 1)} °C). A umidade média foi de ${fmt(c.umid)}% e a pressão média de ${fmt(c.press)} hPa. ` +
+    `O vento soprou em média a ${fmt(c.vento, 1)} km/h, principalmente do ${DIR_NOME[c.dirPred]}, com rajada máxima de ${fmt(c.rajada ? c.rajada.rajada : null, 1)} km/h. ` +
+    (c.chuva > 0 ? `Choveu ${fmt(c.chuva, 1)} mm.` : "Não choveu."));
+  const a = [];
+  c.diasBaixos.forEach(d => a.push([false, `Em ${fmtData(d.t)} o rendimento foi de ${fmt(d.rend, 2)} kWh por kWh/m² de sol, abaixo de 60% do normal. O sol estava presente (${fmt(d.sol, 1)} kWh/m²), então a perda indica sujeira, sombra ou falha nos painéis ou no inversor.`]));
+  if (c.efic != null && c.efic < 80) a.push([false, `Eficiência do inversor de ${fmt(c.efic, 1)}%, abaixo dos 80% esperados.`]);
+  if (c.tradMax && c.tradMax.trad > 60) a.push([false, `O radiador do inversor passou de 60 °C (${fmt(c.tradMax.trad, 1)} °C).`]);
+  if (c.freqFora) a.push([false, `A frequência saiu da faixa de 59,5 a 60,5 Hz em ${c.freqFora} leituras.`]);
+  if (c.soloZero) a.push([false, "O sensor de umidade do solo marcou 0 em todas as leituras. Provavelmente está desligado ou não instalado."]);
+  if (!a.some(x => !x[0] && !x[1].startsWith("O sensor"))) a.unshift([true, "Nenhuma queda de rendimento ou falha elétrica no período."]);
+  return { paragrafos: p, alertas: a };
+}
+
+// Atualiza a tela toda: período, KPIs, resumo, listas e gráficos
+function render() {
+  const rows = filtrados();
+  if (!rows.length) return;
+  const c = calcular(rows);
+  const longo = (c.fim - c.ini) > 2 * 864e5;
+  document.getElementById("nota-seq").hidden = !c.seq;
+  document.getElementById("periodo").textContent =
+    `${fmtData(c.ini)} ${fmtHora(c.ini)} até ${fmtData(c.fim)} ${fmtHora(c.fim)} · ${fmt(rows.length)} leituras`;
+
+  document.getElementById("k-energia").innerHTML = `${fmt(c.energia, 1)}<small>kWh</small>`;
+  document.getElementById("k-pico").innerHTML = `${fmt(c.pico?.pac)}<small>W</small>`;
+  document.getElementById("k-pico-quando").textContent = c.pico?.pac ? `${fmtDia(c.pico.t)} às ${fmtHora(c.pico.t)}` : "Sem geração";
+  document.getElementById("k-efic").innerHTML = `${fmt(c.efic, 1)}<small>%</small>`;
+  document.getElementById("k-irr").innerHTML = `${fmt(c.irr?.solar)}<small>W/m²</small>`;
+  document.getElementById("k-irr-quando").textContent = c.irr ? `${fmtDia(c.irr.t)} às ${fmtHora(c.irr.t)}` : "";
+  document.getElementById("k-temp").innerHTML = `${fmt(c.tMed, 1)}<small>°C</small>`;
+  document.getElementById("k-temp-faixa").textContent = `Mín ${fmt(c.tMin, 1)} · Máx ${fmt(c.tMax, 1)} °C`;
+  document.getElementById("k-ligado").innerHTML = `${fmt(c.ligado, 1)}<small>%</small>`;
+
+  const tx = textos(c);
+  document.getElementById("resumo").innerHTML = tx.paragrafos.map(p => `<p>${p}</p>`).join("");
+  document.getElementById("alertas").innerHTML = tx.alertas.map(([ok, m]) => `<li class="${ok ? "ok" : ""}">${m}</li>`).join("");
+
+  // Lista dos estados do inversor com a porcentagem de cada um
+  const presentes = [...new Set(dados.map(d => d.estado))].sort((a, b) => a - b);
+  document.getElementById("estados").innerHTML = presentes.map(e => {
+    const n = rows.filter(d => d.estado === e).length, pct = n / rows.length * 100;
+    const [nome, dsc] = ESTADOS[e] || ["Não identificado", "Código sem descrição"];
+    return `<li class="estado"><span>Estado ${e} · ${nome}<span class="dsc">${dsc}</span></span><span class="num">${fmt(n)} · ${fmt(pct, 1)}%</span><div class="barra"><span style="width:${Math.max(pct, n ? 1 : 0)}%"></span></div></li>`;
+  }).join("");
+
+  // Problemas que encontrei no arquivo, pra ninguém tirar conclusão errada dos dados
+  const q = [
+    ["Células vazias no arquivo", "0", "O arquivo veio completo"],
+    ["Leituras com inversor desligado", fmt(rows.filter(d => d.estado === 5).length), "Tensão, frequência e contadores ficam sem leitura nesses horários"],
+    ["Umidade do solo zerada", fmt(rows.filter(d => !d.solo).length), "Sensor sem leitura em todo o período"],
+    ["Unidade da pressão", "hPa", "A coluna se chama Pressao_Pa, mas os valores estão em hPa"],
+    ["Blocos de períodos no arquivo", fmt(new Set(dados.map(d => d.bloco)).size), "Coluna Classificacao; no CSV os blocos vêm fora de ordem"]
+  ];
+  document.getElementById("qualidade").innerHTML = q.map(([l, n, dsc]) =>
+    `<li><span>${l}<span class="dsc">${dsc}</span></span><span class="num">${n}</span></li>`).join("");
+
+  desenhar(c, longo);
+  ultimo = c;
+  desenharPrev(c);
+  atualizarCustos(c);
+}
+
+// Gráficos (Chart.js)
+// Em "Todos os períodos" tem meses sem dado entre os blocos. Em vez de deixar o gráfico com um vazio enorme,
+// o eixo X vira a sequência das leituras e essa função devolve a data de cada ponto.
+const tempo = (c, x) => c.seq ? c.rows[Math.max(0, Math.min(c.rows.length - 1, Math.round(x)))].t : x;
+
+function base(c, longo) {
+  Chart.defaults.font.family = css("--font");
+  Chart.defaults.color = css("--muted");
+  Chart.defaults.locale = "pt-BR";
+  return {
+    responsive: true, maintainAspectRatio: false, animation: false,
+    interaction: { mode: "index", intersect: false },
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        backgroundColor: css("--surface"), titleColor: css("--ink"), bodyColor: css("--ink-2"),
+        borderColor: css("--line"), borderWidth: 1, padding: 10,
+        callbacks: { title: it => { const t = tempo(c, it[0].parsed.x); return `${fmtData(t)} ${fmtHora(t)}`; } }
+      }
+    },
+    scales: {
+      x: c.seq ? {
+        type: "linear", min: 0, max: c.rows.length - 1, grid: { display: false }, border: { color: css("--axis") },
+        afterBuildTicks: ax => { ax.ticks = c.inicios.map(i => ({ value: i })); },
+        ticks: { maxRotation: 0, autoSkip: false, callback: v => fmtDia(tempo(c, v)) }
+      } : {
+        type: "linear", min: c.ini, max: c.fim, grid: { display: false }, border: { color: css("--axis") },
+        ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 7, stepSize: longo ? 864e5 : 3 * 3600e3,
+                 callback: v => longo ? fmtDia(v) : fmtHora(v) }
+      },
+      y: { grid: { color: css("--grid") }, border: { display: false }, beginAtZero: true, ticks: { maxTicksLimit: 5 } }
+    }
+  };
+}
+
+// Desenha um gráfico de linha. Cada série é { campo, cor, nome, tracejado }.
+function linha(id, c, longo, series, unidade, casas = 1, extra = {}) {
+  charts[id]?.destroy();
+  const opt = base(c, longo);
+  opt.plugins.tooltip.callbacks.label = ctx => ` ${series[ctx.datasetIndex].nome ? series[ctx.datasetIndex].nome + ": " : ""}${fmt(ctx.parsed.y, casas)} ${unidade}`;
+  Object.assign(opt.scales.y, extra);
+  charts[id] = new Chart(document.getElementById(id), {
+    type: "line",
+    data: { datasets: series.map(s => ({
+      data: pontos(c, s.campo),
+      borderColor: s.cor, backgroundColor: s.cor + "1f", fill: !!s.area,
+      borderWidth: 2, borderDash: s.tracejado ? [5, 4] : [], pointRadius: 0, pointHoverRadius: 4,
+      tension: 0.2, spanGaps: false
+    })) },
+    options: opt
+  });
+}
+
+// Em "Todos os períodos" coloco um ponto vazio entre um bloco e outro, pra linha não ligar setembro com novembro
+function pontos(c, campo) {
+  if (!c.seq) return c.rows.map(d => ({ x: d.t, y: d[campo] }));
+  const out = [];
+  c.rows.forEach((d, i) => {
+    if (i && d.bloco !== c.rows[i - 1].bloco) out.push({ x: i - 0.5, y: null });
+    out.push({ x: i, y: d[campo] });
+  });
+  return out;
+}
+
+function barrasDia(id, campo, casas, unidade) {
+  charts[id]?.destroy();
+  const cor = css("--s-ac"), alerta = css("--critical");
+  const opt = base({ ini: 0, fim: 0 }, true);
+  opt.scales.x = { type: "category", grid: { display: false }, border: { color: css("--axis") }, ticks: { maxRotation: 0, autoSkip: true } };
+  opt.plugins.tooltip.callbacks = {
+    title: it => fmtData(diario[it[0].dataIndex].t) + (diario[it[0].dataIndex].baixo ? " · queda de rendimento" : ""),
+    label: ctx => ` ${fmt(ctx.parsed.y, casas)} ${unidade}`
+  };
+  charts[id] = new Chart(document.getElementById(id), {
+    type: "bar",
+    data: { labels: diario.map(d => fmtDia(d.t)),
+            datasets: [{ data: diario.map(d => d[campo]), backgroundColor: diario.map(d => d.baixo ? alerta : cor),
+                         borderRadius: { topLeft: 4, topRight: 4 }, borderSkipped: "bottom", maxBarThickness: 36 }] },
+    options: opt
+  });
+}
+
+function desenhar(c, longo) {
+  const ac = css("--s-ac"), dc = css("--s-dc");
+  linha("c-potencia", c, longo, [{ campo: "pdc", cor: dc, nome: "DC" }, { campo: "pac", cor: ac, nome: "AC", area: true }], "W", 0);
+  linha("c-acumulada", c, longo, [{ campo: "acum", cor: ac }], "kWh", 1, { beginAtZero: false });
+  linha("c-vdc", c, longo, [{ campo: "vdc", cor: dc }], "V", 1);
+  linha("c-idc", c, longo, [{ campo: "idc", cor: dc }], "A", 2);
+  linha("c-vac", c, longo, [{ campo: "vac", cor: ac }], "V", 1, { beginAtZero: false });
+  linha("c-iac", c, longo, [{ campo: "iac", cor: ac }], "A", 2);
+  linha("c-freq", c, longo, [{ campo: "freq", cor: ac }], "Hz", 2, { beginAtZero: false, min: 59.8, max: 60.2 });
+  linha("c-trad", c, longo, [{ campo: "trad", cor: ac }], "°C", 1, { beginAtZero: false });
+  linha("c-solar", c, longo, [{ campo: "solar", cor: css("--s-solar"), area: true }], "W/m²", 0);
+  linha("c-temp", c, longo, [{ campo: "temp", cor: css("--s-temp") }], "°C", 1, { beginAtZero: false });
+  linha("c-umid", c, longo, [{ campo: "umid", cor: css("--s-agua") }], "%", 1, { max: 100 });
+  linha("c-press", c, longo, [{ campo: "press", cor: css("--s-pressao") }], "hPa", 1, { beginAtZero: false });
+  linha("c-vento", c, longo, [{ campo: "vento", cor: css("--s-vento"), nome: "Velocidade" }, { campo: "rajada", cor: css("--s-vento"), nome: "Rajada", tracejado: true }], "km/h", 1);
+  linha("c-chuva", c, longo, [{ campo: "chuvaD", cor: css("--s-agua"), nome: "Dia" }, { campo: "chuvaH", cor: css("--s-agua"), nome: "Hora", tracejado: true }], "mm", 1, { suggestedMax: 1 });
+
+  // Dispersão: cada ponto é uma leitura (sol no X, potência no Y). Se a usina está bem, os pontos formam uma diagonal.
+  charts.disp?.destroy();
+  const od = base(c, longo);
+  od.interaction = { mode: "nearest", intersect: true };
+  od.scales.x = { type: "linear", beginAtZero: true, grid: { color: css("--grid") }, border: { color: css("--axis") },
+                  title: { display: true, text: "Irradiação (W/m²)" }, ticks: { maxTicksLimit: 6 } };
+  od.scales.y.title = { display: true, text: "Potência AC (W)" };
+  od.plugins.tooltip.callbacks = {
+    title: it => `${fmtData(it[0].raw.d.t)} ${fmtHora(it[0].raw.d.t)}`,
+    label: ctx => ` ${fmt(ctx.raw.x)} W/m² · ${fmt(ctx.raw.y)} W`
+  };
+  charts.disp = new Chart(document.getElementById("c-disp"), {
+    type: "scatter",
+    data: { datasets: [{ data: c.rows.filter(d => d.solar > 0).map(d => ({ x: d.solar, y: d.pac, d })),
+                         backgroundColor: ac + "55", borderColor: css("--surface"), borderWidth: 1, pointRadius: 3.5, pointHoverRadius: 6 }] },
+    options: od
+  });
+
+  // Direção do vento só tem 8 valores (N, NE, L...), então conto quantas leituras caíram em cada um
+  charts.dir?.destroy();
+  const odr = base(c, longo);
+  odr.scales.x = { type: "category", grid: { display: false }, border: { color: css("--axis") } };
+  odr.plugins.tooltip.callbacks = { title: it => `Vento do ${DIR_NOME[it[0].label]}`, label: ctx => ` ${fmt(ctx.parsed.y)} leituras` };
+  charts.dir = new Chart(document.getElementById("c-dir"), {
+    type: "bar",
+    data: { labels: DIRECOES, datasets: [{ data: c.dirCont, backgroundColor: css("--s-vento"), borderRadius: { topLeft: 4, topRight: 4 }, borderSkipped: "bottom", maxBarThickness: 32 }] },
+    options: odr
+  });
+
+  barrasDia("c-energia-dia", "energia", 1, "kWh");
+  barrasDia("c-rend-dia", "rend", 2, "kWh por kWh/m²");
+  document.getElementById("leg-dia").innerHTML =
+    `<span><i class="alerta" style="--c:var(--s-ac)"></i>Normal</span><span><i class="alerta" style="--c:var(--critical)"></i>Queda de rendimento</span>`;
+}
+
+// ============================================================================
+// PREVISÃO: modelo de potência esperada (potência = k × irradiação), ajustado nos dias normais
+// ============================================================================
+let PREV = null, ultimo = null;
+function prever() {
+  const bons = new Set(diario.filter(d => !d.baixo).map(d => d.k));
+  const pts = dados.filter(d => bons.has(chave(d.t)) && d.solar > 50 && d.estado !== 5);
+  // Reta passando pela origem: k = soma(sol × potência) ÷ soma(sol²)
+  const k = soma(pts.map(d => d.solar * d.pac)) / soma(pts.map(d => d.solar * d.solar));
+  const mp = media(pts.map(d => d.pac));
+  const r2 = 1 - soma(pts.map(d => (d.pac - k * d.solar) ** 2)) / soma(pts.map(d => (d.pac - mp) ** 2));
+
+  const porDia = {};
+  dados.forEach(d => (porDia[chave(d.t)] ||= []).push(d));
+  diario.forEach(d => {
+    const rows = porDia[d.k];
+    d.real = soma(rows.map(r => r.pac * r.dt)) / 1000;
+    d.esp = soma(rows.map(r => k * r.solar * r.dt)) / 1000;
+    d.pct = d.esp ? d.real / d.esp * 100 : null;
+    d.perda = Math.max(0, d.esp - d.real);
+    d.horas = HORAS.map(h => { const v = rows.filter(r => new Date(r.t).getHours() === h); return v.length ? { real: media(v.map(r => r.pac)), esp: media(v.map(r => k * r.solar)) } : null; });
+  });
+  // Faixa típica de cada hora, usando só os dias normais
+  const normais = diario.filter(d => !d.baixo);
+  const tipico = HORAS.map((h, i) => {
+    const v = normais.map(d => d.horas[i]?.real).filter(x => x != null);
+    return v.length ? { med: mediana(v), min: Math.min(...v), max: Math.max(...v) } : null;
+  });
+
+  // Produção acumulada: maior valor do contador em cada dia
+  const acum = Object.entries(porDia).map(([kk, rows]) => {
+    const v = rows.map(r => r.acum).filter(x => x != null && x > 0);
+    const [a, m, dd] = kk.split("-");
+    return v.length ? { k: kk, t: new Date(+a, +m - 1, +dd, 12).getTime(), v: Math.max(...v) } : null;
+  }).filter(Boolean).sort((a, b) => a.t - b.t);
+  const acumBons = acum.filter(p => bons.has(p.k));
+  const ritmo = (p1, p2) => p1 && p2 && p2.t > p1.t ? (p2.v - p1.v) / ((p2.t - p1.t) / 864e5) : null;
+  const rateN = ritmo(acumBons[0], acumBons[acumBons.length - 1]);
+  const rateA = ritmo(acum[acum.length - 2], acum[acum.length - 1]);
+  const ult = acum[acum.length - 1];
+  const du = new Date(ult.t);
+  let tFim = new Date(du.getFullYear(), du.getMonth() + 1, 0, 12).getTime();
+  if (tFim - ult.t < 10 * 864e5) tFim = ult.t + 10 * 864e5;
+  const dias = (tFim - ult.t) / 864e5;
+  PREV = {
+    k, r2, n: pts.length, tipico, acum, rateN, rateA, ult, tFim,
+    projN: ult.v + rateN * dias, projA: ult.v + rateA * dias,
+    realDia: media(normais.map(d => d.energia)),
+    periodoBons: normais.length ? `${fmtDia(normais[0].t)} a ${fmtData(normais[normais.length - 1].t)}` : ""
+  };
+}
+const HORAS = Array.from({ length: 13 }, (_, i) => i + 6);   // 6h às 18h
+
+// Números do período escolhido no filtro (a tela e o PDF usam os mesmos)
+function previsaoPeriodo(c) {
+  const dias = c.diasP.length ? c.diasP : diario;
+  const real = soma(dias.map(d => d.real)), esp = soma(dias.map(d => d.esp));
+  const alvo = dias[dias.length - 1];
+  return { dias, real, esp, pct: esp ? real / esp * 100 : null, perda: soma(dias.map(d => d.perda)), alvo };
+}
+
+// ============================================================================
+// CUSTO DOS ERROS DA IA
+// ============================================================================
+// [id, rótulo, valor inicial, passo, grupo]. Os grupos aparecem como subtítulos no formulário.
+const PARAMS = [
+  ["h", "Dados reais", "informados pelo grupo"],
+  ["tarifa", "Tarifa (R$/kWh)", 1.30, 0.01],
+  ["visita", "Visita técnica (R$)", 200, 10],
+  ["placaR", "Limpeza por placa (R$)", 15, 1],
+  ["h", "Suposições", "médias para o cálculo funcionar"],
+  ["placas", "Placas na usina", 20, 1],
+  ["geracao", "Geração diária (kWh/dia)", 45, 0.5],
+  ["perdaSuj", "Perda por sujeira/sombra (%)", 20, 1],
+  ["diasSuj", "Dias até perceber sujeira (FN)", 30, 1],
+  ["diasInv", "Dias a mais com inversor parado (FN)", 15, 1],
+  ["reparo", "Custo da falha do inversor (R$)", 1500, 50],
+  ["incluirReparo", "Somar o conserto no FN do inversor (cenário do grupo)", false]
+];
+function montarParams() {
+  document.getElementById("params").innerHTML = PARAMS.map(([id, rot, v, passo]) =>
+    id === "h" ? `<h3>${rot} <span>· ${v}</span></h3>` :
+    typeof v === "boolean" ? `<label class="check" style="grid-column:1/-1"><input type="checkbox" id="pr-${id}"${v ? " checked" : ""}> ${rot}</label>` :
+    `<label>${rot}<input type="number" id="pr-${id}" value="${v}" step="${passo}" min="0"></label>`).join("");
+  document.getElementById("params").addEventListener("input", () => ultimo && atualizarCustos(ultimo));
+  const usar = (g, msg) => { document.getElementById("pr-geracao").value = g; document.getElementById("usina-aviso").textContent = msg; atualizarCustos(ultimo); };
+  document.getElementById("usina-padrao").onclick = () => { document.getElementById("pr-placas").value = 20; usar(45, "Usando a usina padrão do grupo."); };
+  document.getElementById("usina-real").onclick = () => usar(+PREV.realDia.toFixed(1), `Usando a média dos dias normais do CSV (${fmt(PREV.realDia, 1)} kWh/dia). Ajuste o número de placas se souber.`);
+}
+function lerParams() {
+  const P = {};
+  PARAMS.forEach(([id, , v]) => {
+    if (id === "h") return;
+    const el = document.getElementById("pr-" + id);
+    P[id] = typeof v === "boolean" ? el.checked : Math.max(0, parseFloat(String(el.value).replace(",", ".")) || 0);
+  });
+  return P;
+}
+function custos(P) {
+  const u = {
+    fpInv: P.visita,
+    fpSuj: P.placas * P.placaR,
+    fnSuj: P.geracao * P.perdaSuj / 100 * P.diasSuj * P.tarifa,
+    fnInv: P.geracao * P.diasInv * P.tarifa + (P.incluirReparo ? P.reparo : 0)
+  };
+return { u };
+}
+const fmtR = (v, d = 2) => v == null || isNaN(v) ? "–" : "R$ " + fmt(v, d);
+
+function atualizarCustos(c) {
+  const P = lerParams(), C = custos(P), pp = previsaoPeriodo(c);
+  document.getElementById("p-pct").innerHTML = `${fmt(pp.pct, 0)}<small>%</small>`;
+  document.getElementById("p-perda").innerHTML = `${fmt(pp.perda, 1)}<small>kWh</small>`;
+  document.getElementById("p-perda-rs").textContent = `${fmtR(pp.perda * P.tarifa)} a ${fmtR(P.tarifa)}/kWh`;
+  const dif = PREV.projN - PREV.projA;
+  document.getElementById("p-proj").innerHTML = `${fmtR(dif * P.tarifa, 0)}`;
+  document.getElementById("p-proj-det").textContent = `${fmt(dif, 0)} kWh até ${fmtData(PREV.tFim)} se nada mudar`;
+  document.getElementById("real-dia").textContent = fmt(PREV.realDia, 1);
+
+  const f = [
+    `<b>FP do inversor</b> (alarme falso) = visita técnica = ${fmtR(C.u.fpInv)}.`,
+    `<b>FP de sujeira</b> = placas × limpeza por placa = ${fmt(P.placas)} × ${fmtR(P.placaR)} = ${fmtR(C.u.fpSuj)}.`,
+    `<b>FN de sujeira</b> = geração × perda × dias até perceber × tarifa = ${fmt(P.geracao, 1)} × ${fmt(P.perdaSuj)}% × ${fmt(P.diasSuj)} × ${fmtR(P.tarifa)} = ${fmtR(C.u.fnSuj)}.`,
+    `<b>FN do inversor</b> = geração × dias a mais parado × tarifa${P.incluirReparo ? " + conserto" : ""} = ${fmt(P.geracao, 1)} × ${fmt(P.diasInv)} × ${fmtR(P.tarifa)}${P.incluirReparo ? " + " + fmtR(P.reparo) : ""} = ${fmtR(C.u.fnInv)}.`,
+    `<b>Leitura:</b> no inversor, um FN custa ${fmt(C.u.fnInv / C.u.fpInv, 1)} vezes um FP, então vale o modelo avisar mais, mesmo errando às vezes. Na sujeira a razão é ${fmt(C.u.fnSuj / C.u.fpSuj, 1)}, quase empate.`,
+    `<b>Previsão:</b> energia perdida = soma por dia de (esperada − real), quando positiva; em reais = kWh × tarifa.`
+  ];
+  document.getElementById("formulas").innerHTML = f.map(x => `<li>${x}</li>`).join("");
+  desenharCustos(P, C);
+  return { P, C, pp, f };
+}
+
+function eixoCat(c) {
+  const o = base({ ini: 0, fim: 0 }, true);
+  o.scales.x = { type: "category", grid: { display: false }, border: { color: css("--axis") }, ticks: { maxRotation: 0, autoSkip: true } };
+  return o;
+}
+
+function desenharPrev(c) {
+  const ac = css("--s-ac"), esp = css("--s-esp"), crit = css("--critical");
+  const P = lerParams();
+  // 1. Esperada × real por dia
+  charts.pdia?.destroy();
+  const o1 = eixoCat(c);
+  o1.plugins.tooltip.callbacks = {
+    title: it => fmtData(diario[it[0].dataIndex].t),
+    label: ctx => ` ${ctx.datasetIndex ? "Real" : "Esperada"}: ${fmt(ctx.parsed.y, 1)} kWh`,
+    afterBody: it => { const d = diario[it[0].dataIndex]; return [`${fmt(d.pct, 0)}% do esperado`, `Perda: ${fmt(d.perda, 1)} kWh (${fmtR(d.perda * lerParams().tarifa)})`]; }
+  };
+  charts.pdia = new Chart(document.getElementById("c-prev-dia"), {
+    type: "bar",
+    data: { labels: diario.map(d => fmtDia(d.t)), datasets: [
+      { data: diario.map(d => d.esp), backgroundColor: esp, borderRadius: { topLeft: 4, topRight: 4 }, borderSkipped: "bottom", maxBarThickness: 22 },
+      { data: diario.map(d => d.real), backgroundColor: diario.map(d => d.pct < 60 ? crit : ac), borderRadius: { topLeft: 4, topRight: 4 }, borderSkipped: "bottom", maxBarThickness: 22 }
+    ] },
+    options: o1
+  });
+  document.getElementById("nota-modelo").textContent =
+    `Modelo: potência esperada = ${fmt(PREV.k, 2)} × irradiação (W/m²). Ajustado em ${fmt(PREV.n)} leituras com sol acima de 50 W/m² dos dias normais (${PREV.periodoBons}). R² = ${fmt(PREV.r2, 2)}: o sol explica ${fmt(PREV.r2 * 100, 0)}% da variação da potência. Energia = potência × tempo entre leituras.`;
+
+  // 2. Curva prevista do dia
+  const pp = previsaoPeriodo(c), alvo = pp.alvo;
+  document.getElementById("t-curva").textContent = `Curva prevista do dia ${fmtData(alvo.t)} (W)`;
+  charts.pcurva?.destroy();
+  const o2 = eixoCat(c);
+  o2.plugins.tooltip.callbacks = { title: it => `${it[0].label} · ${fmtData(alvo.t)}`, label: ctx => ctx.datasetIndex < 2 ? null : ` ${["", "", "Mediana normal", "Esperada", "Real"][ctx.datasetIndex]}: ${fmt(ctx.parsed.y)} W` };
+  o2.plugins.tooltip.filter = it => it.datasetIndex >= 2;
+  o2.plugins.filler = { drawTime: "beforeDatasetsDraw" };   // a faixa fica atrás das linhas
+  const T = PREV.tipico;
+  charts.pcurva = new Chart(document.getElementById("c-prev-curva"), {
+    type: "line",
+    data: { labels: HORAS.map(h => p2(h) + "h"), datasets: [
+      { data: T.map(x => x?.min ?? null), borderWidth: 0, pointRadius: 0, fill: false },
+      { data: T.map(x => x?.max ?? null), borderWidth: 0, pointRadius: 0, fill: "-1", backgroundColor: css("--s-banda") },
+      { data: T.map(x => x?.med ?? null), borderColor: esp, borderWidth: 2, pointRadius: 0, tension: 0.3 },
+      { data: alvo.horas.map(x => x?.esp ?? null), borderColor: css("--s-solar"), borderDash: [5, 4], borderWidth: 2, pointRadius: 0, tension: 0.3 },
+      { data: alvo.horas.map(x => x?.real ?? null), borderColor: ac, borderWidth: 2.5, pointRadius: 0, pointHoverRadius: 4, tension: 0.3 }
+    ] },
+    options: o2
+  });
+
+  // 3. Produção acumulada projetada
+  charts.pacum?.destroy();
+  const o3 = base({ ini: PREV.acum[0].t, fim: PREV.tFim }, true);
+  o3.interaction = { mode: "nearest", intersect: false };
+  o3.scales.x.ticks = { maxRotation: 0, autoSkip: true, maxTicksLimit: 6, callback: v => fmtDia(v) };
+  o3.scales.y.beginAtZero = false;
+  o3.plugins.tooltip.callbacks = {
+    title: it => fmtData(it[0].parsed.x),
+    label: ctx => ` ${["Contador real", "Ritmo normal", "Ritmo atual"][ctx.datasetIndex]}: ${fmt(ctx.parsed.y, 1)} kWh`
+  };
+  const U = PREV.ult;
+  charts.pacum = new Chart(document.getElementById("c-prev-acum"), {
+    type: "line",
+    data: { datasets: [
+      { data: PREV.acum.map(p => ({ x: p.t, y: p.v })), borderColor: ac, backgroundColor: ac, showLine: false, pointRadius: 4, pointHoverRadius: 6 },
+      { data: [{ x: U.t, y: U.v }, { x: PREV.tFim, y: PREV.projN }], borderColor: css("--good"), borderDash: [5, 4], borderWidth: 2, pointRadius: [0, 4] },
+      { data: [{ x: U.t, y: U.v }, { x: PREV.tFim, y: PREV.projA }], borderColor: crit, borderDash: [5, 4], borderWidth: 2, pointRadius: [0, 4] }
+    ] },
+    options: o3
+  });
+  document.getElementById("nota-acum").textContent =
+    `Ritmo normal (dias normais): ${fmt(PREV.rateN, 1)} kWh/dia. Ritmo atual (últimos dois dias com leitura): ${fmt(PREV.rateA, 1)} kWh/dia. ` +
+    `Em ${fmtData(PREV.tFim)}: ${fmt(PREV.projN, 0)} kWh no ritmo normal e ${fmt(PREV.projA, 0)} kWh no atual, diferença de ${fmt(PREV.projN - PREV.projA, 0)} kWh (${fmtR((PREV.projN - PREV.projA) * P.tarifa, 0)}).`;
+}
+
+function desenharCustos(P, C) {
+  const fp = css("--s-solar"), fn = css("--critical");
+  // Custo de cada erro
+  charts.cunit?.destroy();
+  const o1 = eixoCat({});
+  o1.plugins.tooltip.callbacks = { label: ctx => ` ${fmtR(ctx.parsed.y)}` };
+  charts.cunit = new Chart(document.getElementById("c-custo-unit"), {
+    type: "bar",
+    data: { labels: ["FP inversor", "FN inversor", "FP sujeira", "FN sujeira"],
+            datasets: [{ data: [C.u.fpInv, C.u.fnInv, C.u.fpSuj, C.u.fnSuj], backgroundColor: [fp, fn, fp, fn], borderRadius: { topLeft: 4, topRight: 4 }, borderSkipped: "bottom", maxBarThickness: 40 }] },
+    options: o1
+  });
+}
+
+// Abas
+document.querySelectorAll(".abas button").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll(".abas button").forEach(x => {
+    const sel = x === b;
+    x.setAttribute("aria-selected", sel);
+    document.getElementById(x.dataset.aba).hidden = !sel;
+  });
+  redesenhar();
+}));
+
+// Relatório em PDF (jsPDF): junta o texto pronto com as imagens dos gráficos que já estão na tela
+function imagem(id) {
+  const cv = document.getElementById(id);
+  const o = document.createElement("canvas");
+  o.width = cv.width; o.height = cv.height;
+  const ctx = o.getContext("2d");
+  ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, o.width, o.height);
+  ctx.drawImage(cv, 0, 0);
+  return { url: o.toDataURL("image/jpeg", 0.92), r: o.height / o.width };
+}
+
+async function gerarPDF() {
+  const btn = document.getElementById("gerar");
+  btn.disabled = true; btn.textContent = "Gerando…";
+  // Troco pro tema claro antes de tirar as imagens, senão o PDF sai com gráfico de fundo escuro
+  const temaAntes = document.documentElement.getAttribute("data-theme");
+  document.documentElement.setAttribute("data-theme", "light");
+  // As duas abas precisam estar visíveis pra dar pra tirar a imagem dos gráficos
+  const abaPrevOculta = document.getElementById("aba-prev").hidden, abaMonOculta = document.getElementById("aba-mon").hidden;
+  document.getElementById("aba-prev").hidden = false; document.getElementById("aba-mon").hidden = false;
+  render();
+  await new Promise(r => setTimeout(r, 50));
+  try {
+    const c = calcular(filtrados());
+    const tx = textos(c);
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF({ unit: "mm", format: "a4" });
+    const W = 210, M = 16, L = W - 2 * M;
+    let y = M;
+    const limpa = s => s.replace(/<[^>]+>/g, "").replace(/→/g, "->").replace(/[–—−]/g, "-").replace(/÷/g, "/").replace(/±/g, "+/-");
+    const novaPagina = h => { if (y + h > 297 - M) { pdf.addPage(); y = M; } };
+    const texto = (s, tam = 10, cor = [30, 30, 30], estilo = "normal") => {
+      pdf.setFont("helvetica", estilo); pdf.setFontSize(tam); pdf.setTextColor(...cor);
+      const linhas = pdf.splitTextToSize(limpa(s), L);
+      linhas.forEach(l => { novaPagina(tam * 0.45); pdf.text(l, M, y); y += tam * 0.45; });
+      y += 2;
+    };
+    const titulo = s => { y += 3; novaPagina(14); texto(s, 13, [11, 11, 11], "bold"); };
+    const grafico = (id, nome) => {
+      const im = imagem(id), h = Math.min(L * im.r, 95);
+      novaPagina(h + 10);
+      texto(nome, 10, [80, 80, 80], "bold");
+      pdf.addImage(im.url, "JPEG", M, y, h / im.r, h);
+      y += h + 5;
+    };
+
+    texto("RELATÓRIO DE MONITORAMENTO", 8, [137, 135, 129], "bold");
+    y += 6;
+    texto("Mai-Dai", 22, [11, 11, 11], "bold");
+    texto(`${fmtData(c.ini)} a ${fmtData(c.fim)} · gerado em ${fmtData(Date.now())} às ${fmtHora(Date.now())}`, 9, [100, 100, 100]);
+    pdf.setDrawColor(42, 120, 214); pdf.setLineWidth(0.6); pdf.line(M, y, W - M, y); y += 6;
+
+    titulo("Indicadores");
+    [["Energia gerada", `${fmt(c.energia, 1)} kWh`], ["Potência AC de pico", `${fmt(c.pico?.pac)} W`],
+     ["Eficiência DC/AC", `${fmt(c.efic, 1)}%`], ["Irradiação máxima", `${fmt(c.irr?.solar)} W/m²`],
+     ["Temperatura média", `${fmt(c.tMed, 1)} °C`], ["Inversor ligado", `${fmt(c.ligado, 1)}% das leituras`]]
+      .forEach(([k, v], i) => {
+        const col = i % 2, x = M + col * (L / 2);
+        if (col === 0) novaPagina(12);
+        pdf.setFont("helvetica", "normal"); pdf.setFontSize(8.5); pdf.setTextColor(100, 100, 100); pdf.text(k, x, y);
+        pdf.setFont("helvetica", "bold"); pdf.setFontSize(13); pdf.setTextColor(11, 11, 11); pdf.text(limpa(v), x, y + 6);
+        if (col === 1) y += 13;
+      });
+    y += 2;
+
+    titulo("Resumo");
+    tx.paragrafos.forEach(p => texto(p));
+    titulo("Alertas");
+    tx.alertas.forEach(([ok, m]) => texto((ok ? "OK  " : "!  ") + m, 10, ok ? [10, 120, 10] : [190, 50, 50]));
+
+    titulo("Gráficos");
+    grafico("c-potencia", "Potência dos painéis (DC) e de saída (AC), em W");
+    grafico("c-rend-dia", "Rendimento por dia (kWh por kWh/m² de sol) · vermelho = queda");
+    grafico("c-energia-dia", "Energia gerada por dia (kWh)");
+    grafico("c-disp", "Irradiação × Potência AC");
+    grafico("c-solar", "Irradiação solar (W/m²)");
+    grafico("c-temp", "Temperatura ambiente (°C)");
+    grafico("c-vac", "Tensão AC de saída (V)");
+    grafico("c-trad", "Temperatura do radiador do inversor (°C)");
+
+    // ---------- Previsão ----------
+    const fin = atualizarCustos(c), P = fin.P, pp = fin.pp;
+    pdf.addPage(); y = M;
+    titulo("Previsão de geração");
+    texto(document.getElementById("nota-modelo").textContent);
+    texto(`No período, a usina gerou ${fmt(pp.real, 1)} kWh, contra ${fmt(pp.esp, 1)} kWh esperados pelo sol (${fmt(pp.pct, 0)}% do esperado). ` +
+      `A energia perdida foi de ${fmt(pp.perda, 1)} kWh, o que equivale a ${fmtR(pp.perda * P.tarifa)} com a tarifa de ${fmtR(P.tarifa)}/kWh.`);
+    grafico("c-prev-dia", "Energia esperada × real por dia (kWh) · vermelho = abaixo de 60% do esperado");
+    texto("Como ler: a barra cinza é o que a usina deveria gerar com o sol que recebeu; a azul é o que gerou. Quando a azul fica bem abaixo da cinza, há perda (sujeira, sombra ou falha).", 9, [90, 90, 90]);
+    grafico("c-prev-curva", document.getElementById("t-curva").textContent + " · faixa = dias normais");
+    texto("Como ler: a faixa cinza é o intervalo da potência em cada hora nos dias normais. A linha tracejada é o esperado com o sol do dia; a azul é o real. Se a azul sai da faixa com sol normal, o dia está abaixo do esperado.", 9, [90, 90, 90]);
+    grafico("c-prev-acum", "Produção acumulada projetada (kWh)");
+    texto(document.getElementById("nota-acum").textContent);
+    texto("Limitações: são poucos dias de dados, então os valores são estimativas. O modelo é linear com o sol e não considera temperatura do painel nem sujeira.", 9, [90, 90, 90]);
+
+    // ---------- Custos ----------
+    pdf.addPage(); y = M;
+    titulo("Custo financeiro dos erros da IA");
+    texto("Quanto custa cada tipo de erro do modelo: FP (alarme falso) gera uma visita ou limpeza sem necessidade; FN (problema que a IA não avisou) deixa a usina perdendo energia até alguém perceber.");
+    titulo("Premissas");
+    let grupo = "";
+    PARAMS.forEach(([id, rot, v]) => {
+      if (id === "h") { grupo = rot; texto(`${rot} (${v})`, 10, [11, 11, 11], "bold"); return; }
+      const val = typeof v === "boolean" ? (P[id] ? "sim" : "não") : fmt(P[id], id === "tarifa" ? 2 : (Number.isInteger(P[id]) ? 0 : 1));
+      texto(`•  ${rot}: ${val}`, 9.5);
+    });
+    titulo("Revisão das suposições");
+    texto(`1) No falso negativo do inversor, o conserto (${fmtR(P.reparo)}) acontece com ou sem IA, então não entra como custo do erro. Conta só a energia perdida nos dias a mais parado.${P.incluirReparo ? " Neste relatório o conserto foi somado, como no cenário do grupo." : ""}`);
+    texto(`2) A usina padrão gera 45 kWh/dia (20 placas). A usina do CSV gera cerca de ${fmt(PREV.realDia, 1)} kWh/dia. Este relatório usa ${fmt(P.geracao, 1)} kWh/dia.`);
+    texto("3) O custo de R$ 1.500 da falha do inversor é a média simples de conserto (R$ 750) e troca (R$ 2.250), ou seja, 50% de chance para cada.");
+    titulo("Cálculo");
+    fin.f.forEach(x => texto("•  " + x, 9.5));
+    grafico("c-custo-unit", "Custo de cada erro (R$)");
+
+    const n = pdf.getNumberOfPages();
+    for (let i = 1; i <= n; i++) {
+      pdf.setPage(i); pdf.setFont("helvetica", "normal"); pdf.setFontSize(8); pdf.setTextColor(137, 135, 129);
+      pdf.text(`Mai-Dai · relatório automático · página ${i} de ${n}`, W / 2, 297 - 8, { align: "center" });
+    }
+    const nome = `relatorio-mai-dai-${chave(c.ini)}${chave(c.ini) !== chave(c.fim) ? "_a_" + chave(c.fim) : ""}.pdf`;
+    const av = document.getElementById("aviso-pdf");
+    av.hidden = false;
+    pdf.save(nome);
+    av.textContent = `Relatório ${nome} gerado.`;
+  } finally {
+    document.getElementById("aba-prev").hidden = abaPrevOculta; document.getElementById("aba-mon").hidden = abaMonOculta;
+    if (temaAntes) document.documentElement.setAttribute("data-theme", temaAntes); else document.documentElement.removeAttribute("data-theme");
+    render();
+    btn.disabled = false; btn.textContent = "Gerar relatório PDF";
+  }
+}
+document.getElementById("gerar").addEventListener("click", gerarPDF);
+
+// Se trocar entre tema claro e escuro, desenho tudo de novo (o Chart.js não pega as cores novas sozinho)
+const redesenhar = () => dados.length && render();
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", redesenhar);
+new MutationObserver(redesenhar).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+</script>
+</body>
+</html>

@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f8fb">
+  <title>Sensores - Maidai</title>
+  <link rel="stylesheet" href="css/main.css">
+</head>
+<body data-api-source="sensors">
+  <div class="app-shell">
+    <button class="drawer-backdrop" type="button" aria-label="Fechar menu"></button>
+    <aside class="sidebar">
+      <div>
+        <div class="brand-row">
+          <a class="brand" href="tela_inicial.html" aria-label="Maidai, visão geral">
+            <img src="assets/img/maidai2.png" alt="">
+            <span class="brand-copy"><span class="brand-name">Mai-dai</span><span class="brand-caption">Monitoramento solar</span></span>
+          </a>
+          <button class="menu-toggle" type="button" aria-label="Abrir menu" aria-controls="primary-navigation" aria-expanded="false">
+            <span class="menu-icon" aria-hidden="true"><span></span><span></span><span></span></span>
+          </button>
+        </div>
+        <p class="nav-label">Monitoramento</p>
+        <nav class="primary-nav" id="primary-navigation" aria-label="Navegação principal">
+          <a href="tela_inicial.html"><span class="material-symbols-outlined" aria-hidden="true">grid_view</span>CSV</a>
+          <a href="tela_sensor.html" aria-current="page"><span class="material-symbols-outlined" aria-hidden="true">sensors</span>Sensores</a>
+          <a href="dashboard.html"><span class="material-symbols-outlined" aria-hidden="true">monitoring</span>Dashboard</a>
+        </nav>
+      </div>
+    </aside>
+
+    <main class="app-main">
+      <header class="topbar">
+        <div class="station-block"><h2 class="station-name" id="station-name">Estação Primavera</h2></div>
+        <div class="topbar-meta"><div class="timestamp"><strong id="current-date">--/--/----</strong><span id="current-time">--:--:--</span></div></div>
+      </header>
+      <div class="page-content">
+        <section class="page-heading">
+          <div class="page-title-actions"><h1>Sensores e conversor</h1><button class="button" id="api-refresh" type="button"><span class="material-symbols-outlined" aria-hidden="true">refresh</span>Atualizar</button></div>
+          <div class="toolbar" aria-label="Atualização das medições">
+            <span class="api-state" id="api-status" role="status">Carregando medições…</span>
+            <small class="api-source" id="api-source"></small>
+          </div>
+        </section>
+        <section class="charts-section" aria-label="Gráficos ilustrativos">
+          <div class="carousel-layout">
+            <article class="carousel-preview" aria-hidden="true">
+              <div><span class="preview-label">Anterior</span><h3 id="previous-chart-title"></h3></div>
+              <div class="mini-chart" id="previous-chart-preview"></div>
+            </article>
+
+            <article class="carousel-card" aria-live="polite">
+              <div class="carousel-card-heading">
+                <div><h2 id="chart-name"></h2><p id="chart-description"></p></div>
+                <div class="chart-legend" id="chart-legend"></div>
+              </div>
+              <div class="chart-canvas-wrap"><canvas id="performance-chart" role="img" aria-label="Gráfico ilustrativo"></canvas></div>
+              <div class="carousel-card-footer"><p id="chart-note"></p></div>
+              <button class="carousel-button carousel-previous" id="chart-previous" type="button" aria-label="Gráfico anterior"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span></button>
+              <button class="carousel-button carousel-next" id="chart-next" type="button" aria-label="Próximo gráfico"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
+            </article>
+
+            <article class="carousel-preview" aria-hidden="true">
+              <div><span class="preview-label">Próximo</span><h3 id="next-chart-title"></h3></div>
+              <div class="mini-chart" id="next-chart-preview"></div>
+            </article>
+          </div>
+        </section>
+
+        <section aria-labelledby="sensor-status-title">
+          <div class="section-heading"><h2 id="sensor-status-title">Estado do sistema</h2></div>
+          <div class="status-grid">
+            <article class="metric-card status-card"><div class="metric-top"><span class="metric-label">Estado do inversor</span></div><div class="metric-value-row"><span class="metric-value" id="lbl_estado">--</span></div></article>
+            <article class="metric-card status-card"><div class="metric-top"><span class="metric-label">Classificação</span></div><div class="metric-value-row"><span class="metric-value" id="lbl_status">--</span></div></article>
+          </div>
+          <div id="main" aria-live="polite"></div>
+        </section>
+
+        <section aria-labelledby="sensor-environment-title">
+          <div class="section-heading"><h2 id="sensor-environment-title">Ambiente</h2></div>
+          <div class="metric-grid">
+            <article class="metric-card"><div class="metric-top"><span class="metric-label">Temperatura do ambiente</span></div><div class="metric-value-row"><span class="metric-value" id="temperatura_C">--</span><span class="metric-unit">°C</span></div></article>
+            <article class="metric-card"><div class="metric-top"><span class="metric-label">Umidade relativa do ar</span></div><div class="metric-value-row"><span class="metric-value" id="umidade_porcentagem">--</span><span class="metric-unit">%</span></div></article>
+            <article class="metric-card"><div class="metric-top"><span class="metric-label">Irradiação global</span></div><div class="metric-value-row"><span class="metric-value" id="solar_W_m2">--</span><span class="metric-unit">W/m²</span></div><span class="metric-foot">Não fornecida por esta fonte</span></article>
+            <article class="metric-card"><div class="metric-top"><span class="metric-label">Energia diária</span></div><div class="metric-value-row"><span class="metric-value" id="energia_diaria">--</span><span class="metric-unit">kWh</span></div><span class="metric-foot">Não fornecida por esta fonte</span></article>
+          </div>
+        </section>
+
+        <section aria-labelledby="ac-title">
+          <div class="section-heading"><h2 id="ac-title">Conversor - corrente alternada</h2><p>CA</p></div>
+          <div class="metric-grid">
+            <article class="metric-card"><div class="metric-top"><span class="metric-label">Tensão CA</span></div><div class="metric-value-row"><span class="metric-value" id="voltagem_AC_R_U_A_V">--</span><span class="metric-unit">V</span></div></article>
+            <article class="metric-card"><div class="metric-top"><span class="metric-label">Corrente CA</span></div><div class="metric-value-row"><span class="metric-value" id="corrente_AC_R_U_A_A">--</span><span class="metric-unit">A</span></div></article>
+            <article class="metric-card"><div class="metric-top"><span class="metric-label">Energia CA</span></div><div class="metric-value-row"><span class="metric-value" id="producao_diaria_ativa_kWh">--</span><span class="metric-unit">kWh</span></div></article>
+            <article class="metric-card"><div class="metric-top"><span class="metric-label">Potência CA</span></div><div class="metric-value-row"><span class="metric-value" id="saida_CA_Potencia_Total_Ativa_W">--</span><span class="metric-unit">W</span></div></article>
+          </div>
+        </section>
+
+        <section aria-labelledby="dc-title">
+          <div class="section-heading"><h2 id="dc-title">Conversor - corrente contínua</h2><p>CC · PV1</p></div>
+          <div class="metric-grid">
+            <article class="metric-card"><div class="metric-top"><span class="metric-label">Tensão CC</span></div><div class="metric-value-row"><span class="metric-value" id="voltagem_DC_PV1_V">--</span><span class="metric-unit">V</span></div></article>
+            <article class="metric-card"><div class="metric-top"><span class="metric-label">Corrente CC</span></div><div class="metric-value-row"><span class="metric-value" id="corrente_DC_PV1_A">--</span><span class="metric-unit">A</span></div></article>
+            <article class="metric-card"><div class="metric-top"><span class="metric-label">Energia CC</span></div><div class="metric-value-row"><span class="metric-value" id="energia_DC_PV1_W">--</span><span class="metric-unit">kWh</span></div></article>
+            <article class="metric-card"><div class="metric-top"><span class="metric-label">Potência CC</span></div><div class="metric-value-row"><span class="metric-value" id="potencia_DC_PV1_W">--</span><span class="metric-unit">W</span></div></article>
+          </div>
+        </section>
+        <footer class="page-footer">A previsão da IA e as métricas não fornecidas pelo endpoint de sensores permanecem indisponíveis.</footer>
+      </div>
+    </main>
+  </div>
+  <script src="js/menu.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="js/graficos_carrossel.js"></script>
+  <script type="module" src="js/models_sensor.js"></script>
+</body>
+</html>
