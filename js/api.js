@@ -19,7 +19,7 @@ export function mostrarHorario(instante) {
   preencher("current-time", new Intl.DateTimeFormat("pt-BR", { timeStyle: "medium", timeZone: "America/Sao_Paulo" }).format(data));
 }
 
-export function iniciarAtualizacao(caminho, exibir) {
+export function iniciarAtualizacao(caminho, exibir, segundos = 30) {
   const mensagem = document.getElementById("api-status");
   const botao = document.getElementById("api-refresh");
   let consultando = false;
@@ -40,7 +40,7 @@ export function iniciarAtualizacao(caminho, exibir) {
       if (encerrado) return;
       exibir(dados);
       possuiDados = true;
-      mensagem.textContent = "Dados atualizados. Nova consulta a cada 30 segundos.";
+      mensagem.textContent = `Dados atualizados. Nova consulta a cada ${segundos} segundos.`;
       botao.textContent = "Atualizar";
     } catch (erro) {
       if (encerrado) return;
@@ -58,7 +58,7 @@ export function iniciarAtualizacao(caminho, exibir) {
 
   function iniciar() {
     encerrado = false;
-    intervalo = window.setInterval(atualizar, 30000);
+    intervalo = window.setInterval(atualizar, segundos * 1000);
     atualizar();
   }
   botao.addEventListener("click", atualizar);
