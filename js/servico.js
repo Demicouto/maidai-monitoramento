@@ -3,7 +3,7 @@ const COLUNAS = "Data,Hora,Voltagem_DC_PV1_V,Corrente_DC_PV1_A,Potencia_DC_PV1_W
 const ESTADOS = ["X", "Rede Conectada", "A verificar", "Suspensão", "Indefinido", "Inativo Noite"];
 const CLASSES = ["X", "Normal", "Sujo", "Sombreado 25%", "Sombreado 40%"];
 const NOMES = ["Hora", "Voltagem_DC_PV1_V", "Corrente_DC_PV1_A", "Potencia_DC_PV1_W", "Voltagem_AC_R_U_A_V", "Corrente_AC_R_U_A_A", "Frequencia_de_Saida_AC_R_Hz", "Saida_CA_Potencia_Total_Ativa_W", "Producao_acumulada_ativa_kWh", "Producao_diaria_ativa_kWh", "Temperatura_do_Radiador_AC_C", "Chuva_hora_mm", "Chuva_dia_mm", "Temperatura_C", "Umidade_porcentagem", "Pressao_Pa", "Solar_W_m2", "Vel_Vento_Km_H", "Vel_Max_Vento_Km_h", "Dir_Vento_Graus"];
-const LACUNA_MAXIMA_MS = 15 * 60 * 1000;
+export const LACUNA_MAXIMA_MS = 15 * 60 * 1000;
 const nomeado = (catalogo, code) => ({ code, label: catalogo[code] ?? `Código desconhecido (${code})` });
 
 // ---------- CSV ----------
@@ -47,6 +47,11 @@ function normalizar(r) {
 }
 
 // ---------- Séries ----------
+export function mediana(valores) {
+  const ok = valores.filter((x) => x !== null).sort((a, b) => a - b);
+  const m = Math.floor(ok.length / 2);
+  return !ok.length ? null : ok.length % 2 ? ok[m] : (ok[m - 1] + ok[m]) / 2;
+}
 function montarSeries(registros) {
   const rows = [...registros].sort((a, b) => a.timestampMs - b.timestampMs);
   const cols = ["Potencia_DC_PV1_W", "Saida_CA_Potencia_Total_Ativa_W", "Solar_W_m2"];
@@ -63,13 +68,11 @@ function montarSeries(registros) {
     dias.set(dia, d);
   }
   const diario = [...dias].map(([dia, d]) => ({ dia, energia_kWh: d.energia, sol_kWh_m2: d.sol, rendimento: d.sol > 0 ? d.energia / d.sol : null }));
-  const ok = diario.map((d) => d.rendimento).filter((x) => x !== null).sort((a, b) => a - b);
-  const m = Math.floor(ok.length / 2);
   return {
     tempo: rows.map((r) => r.recordedAt),
     series: Object.fromEntries(cols.map((c) => [c, rows.map((r) => r[c])])),
     diario,
-    medianaRendimento: !ok.length ? null : ok.length % 2 ? ok[m] : (ok[m - 1] + ok[m]) / 2,
+    medianaRendimento: mediana(diario.map((d) => d.rendimento)),
   };
 }
 

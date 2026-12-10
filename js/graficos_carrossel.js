@@ -112,7 +112,9 @@ function mostrarLegenda(grafico) {
   legendaGrafico.replaceChildren();
 
   grafico.legenda.forEach(function (item) {
-    const marcador = item.linha
+    const marcador = item.escala
+      ? '<span class="legend-scale" style="background:' + item.escala + '"></span>'
+      : item.linha
       ? '<span class="legend-line" style="border-color:' + item.cor + '"></span>'
       : '<span class="legend-dot" style="background-color:' + item.cor + '"></span>';
     legendaGrafico.innerHTML += '<div class="legend-item">' + marcador + '<span>' + item.texto + '</span></div>';
@@ -139,43 +141,44 @@ function mostrarGrafico() {
     graficoAtual.destroy();
   }
 
-  graficoAtual = new Chart(elementoGrafico, {
-    type: grafico.tipo,
-    data: grafico.dados,
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      animation: false,
-      plugins: { legend: { display: false } },
-      scales: {
-        x: {
-          type: grafico.eixoX === "linear" ? "linear" : "category",
-          beginAtZero: grafico.eixoX === "linear",
-          max: grafico.maxX,
-          title: { display: true, text: grafico.tituloEixoX || grafico.eixoX, color: corTexto },
-          // Barras mostram todos os dias; séries longas no tempo mostram poucas marcas para não se sobrepor.
-          ticks: { color: corTexto, maxRotation: grafico.tipo === "bar" ? 60 : 0, maxTicksLimit: grafico.eixoX === "Tempo" ? (elementoGrafico.clientWidth < 420 ? 3 : 5) : grafico.tipo === "bar" ? 31 : 12 },
-          grid: { display: grafico.tipo === "scatter", color: corGrade },
-        },
-        y: {
-          beginAtZero: grafico.minY === undefined && !grafico.semZero,
-          min: grafico.minY,
-          max: grafico.maxY,
-          title: { display: true, text: grafico.tituloEixoY || grafico.eixoY, color: corTexto },
-          ticks: { color: corTexto },
-          grid: { color: corGrade },
-        },
+  const opcoes = {
+    responsive: true,
+    maintainAspectRatio: false,
+    animation: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: {
+        type: grafico.eixoX === "linear" ? "linear" : "category",
+        beginAtZero: grafico.eixoX === "linear",
+        max: grafico.maxX,
+        title: { display: true, text: grafico.tituloEixoX || grafico.eixoX, color: corTexto },
+        // Barras mostram todos os dias; séries longas no tempo mostram poucas marcas para não se sobrepor.
+        ticks: { color: corTexto, maxRotation: grafico.tipo === "bar" ? 60 : 0, maxTicksLimit: grafico.eixoX === "Tempo" ? (elementoGrafico.clientWidth < 420 ? 3 : 5) : grafico.tipo === "bar" ? 31 : 12 },
+        grid: { display: grafico.tipo === "scatter", color: corGrade },
+      },
+      y: {
+        beginAtZero: grafico.minY === undefined && !grafico.semZero,
+        min: grafico.minY,
+        max: grafico.maxY,
+        title: { display: true, text: grafico.tituloEixoY || grafico.eixoY, color: corTexto },
+        ticks: { color: corTexto },
+        grid: { color: corGrade },
       },
     },
-  });
+  };
+  // Gráficos com eixos ou dicas próprios (mapa de calor) completam as opções aqui.
+  if (grafico.ajustar) grafico.ajustar(opcoes);
+  graficoAtual = new Chart(elementoGrafico, { type: grafico.tipo, data: grafico.dados, options: opcoes });
 }
 
 botaoAnterior.addEventListener("click", function () {
+  if (!graficos.length) return;
   indiceAtual = (indiceAtual + graficos.length - 1) % graficos.length;
   mostrarGrafico();
 });
 
 botaoProximo.addEventListener("click", function () {
+  if (!graficos.length) return;
   indiceAtual = (indiceAtual + 1) % graficos.length;
   mostrarGrafico();
 });
@@ -183,7 +186,9 @@ botaoProximo.addEventListener("click", function () {
 // Telas com dados reais trocam a lista por definirGraficos e não mostram os exemplos.
 window.definirGraficos = function (novos) {
   graficos = novos;
-  indiceAtual = 0;
+  // Atualizações periódicas mantêm o gráfico que está na tela.
+  if (indiceAtual >= graficos.length) indiceAtual = 0;
   mostrarGrafico();
 };
-if (!document.body.dataset.fonteGraficos) mostrarGrafico();
+if (document.body.dataset.fonteGraficos) graficos = [];
+else mostrarGrafico();

@@ -7,7 +7,7 @@
   <title>Sensores - Maidai</title>
   <link rel="stylesheet" href="css/main.css">
 </head>
-<body data-api-source="sensors">
+<body data-api-source="sensors" data-fonte-graficos="sensor">
   <div class="app-shell">
     <button class="drawer-backdrop" type="button" aria-label="Fechar menu"></button>
     <aside class="sidebar">
@@ -41,6 +41,31 @@
           <div class="toolbar" aria-label="Atualização das medições">
             <span class="api-state" id="api-status" role="status">Carregando medições…</span>
             <small class="api-source" id="api-source"></small>
+          </div>
+        </section>
+
+        <section class="charts-section" aria-label="Gráficos do histórico dos sensores">
+          <div class="carousel-layout">
+            <article class="carousel-preview" aria-hidden="true">
+              <div><span class="preview-label">Anterior</span><h3 id="previous-chart-title"></h3></div>
+              <div class="mini-chart" id="previous-chart-preview"></div>
+            </article>
+
+            <article class="carousel-card" aria-live="polite">
+              <div class="carousel-card-heading">
+                <div><h2 id="chart-name"></h2><p id="chart-description"></p></div>
+                <div class="chart-legend" id="chart-legend"></div>
+              </div>
+              <div class="chart-canvas-wrap"><canvas id="performance-chart" role="img" aria-label="Gráfico do histórico"></canvas></div>
+              <div class="carousel-card-footer"><p id="chart-note"></p></div>
+              <button class="carousel-button carousel-previous" id="chart-previous" type="button" aria-label="Gráfico anterior"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span></button>
+              <button class="carousel-button carousel-next" id="chart-next" type="button" aria-label="Próximo gráfico"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
+            </article>
+
+            <article class="carousel-preview" aria-hidden="true">
+              <div><span class="preview-label">Próximo</span><h3 id="next-chart-title"></h3></div>
+              <div class="mini-chart" id="next-chart-preview"></div>
+            </article>
           </div>
         </section>
 
@@ -90,6 +115,9 @@
     </main>
   </div>
   <script src="js/menu.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="js/graficos_carrossel.js"></script>
   <script type="module" src="js/models_sensor.js"></script>
+  <script type="module" src="js/graficos_sensor.js"></script>
 </body>
 </html>
