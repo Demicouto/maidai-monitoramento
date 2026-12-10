@@ -2,3 +2,4 @@
 node_modules/
 api/config.php
 api/cache/token.json
+api/cache/hist-*
