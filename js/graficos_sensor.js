@@ -110,7 +110,7 @@ async function atualizar() {
     nota.textContent = "Não foi possível atualizar o histórico: " + erro.message + (temGraficos ? " Os últimos gráficos continuam visíveis." : "");
   } finally {
     consultando = false;
-    if (!parado) espera = window.setTimeout(atualizar, 30_000);
+    if (!parado) espera = window.setTimeout(atualizar, 60_000);
   }
 }
 
