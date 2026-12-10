@@ -1,5 +1,5 @@
 // Definições dos três gráficos comuns às telas CSV e Sensores.
-export const verde = "#2e9e5b", vermelho = "#c71919", azul = "#4285d8", laranja = "#e66a32", cinza = "#b9c6bc";
+const verde = "#2e9e5b", vermelho = "#c71919", azul = "#4285d8", laranja = "#e66a32", cinza = "#b9c6bc";
 export const svg = (corpo) => `<svg viewBox="0 0 100 76" aria-hidden="true">${corpo}</svg>`;
 const miniaturas = {
   bar: svg('<rect x="10" y="30" width="10" height="40" rx="2" fill="#2e9e5b"/><rect x="30" y="20" width="10" height="50" rx="2" fill="#2e9e5b"/><rect x="50" y="36" width="10" height="34" rx="2" fill="#2e9e5b"/><rect x="70" y="26" width="10" height="44" rx="2" fill="#2e9e5b"/>'),

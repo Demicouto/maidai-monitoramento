@@ -5,7 +5,7 @@ const BALDE_MS = 5 * 60 * 1000;
 const CHAVE = "maidai-historico-v1";
 const formatoIso = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Sao_Paulo", dateStyle: "short" });
 
-export const estadoInicial = () => ({
+const estadoInicial = () => ({
   cursor: { m: 0, r: 0 }, // último timestamp_ms lido de cada ESP32
   ult: { m: null, r: null }, // m: [energia, dia]; r: [t, irradiância, dia]
   buckets: {}, // t => [soma, n] de pcc, pca e irradiância
@@ -13,7 +13,7 @@ export const estadoInicial = () => ({
 });
 
 // no: "m" (inversor) ou "r" (radiação).
-export function agregar(estado, no, registros) {
+function agregar(estado, no, registros) {
   for (const r of [...registros].sort((a, b) => a.timestamp_ms - b.timestamp_ms)) {
     const t = r.timestamp_ms;
     // shortcut: registro atrasado (anterior ao cursor) é ignorado; limpe os dados do site para refazer.

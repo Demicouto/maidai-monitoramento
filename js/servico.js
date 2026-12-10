@@ -105,9 +105,9 @@ async function csvAtual() {
   const r = registros[Math.floor(Math.random() * registros.length)];
   const valores = normalizar(r);
   return {
-    source: { type: "csv", historical: true, file: "dados.csv" },
-    station: { name: "Primavera", location: "Recife" },
-    recordedAt: r.recordedAt, timeZone: "America/Sao_Paulo",
+    source: { file: "dados.csv" },
+    station: { name: "Primavera" },
+    recordedAt: r.recordedAt,
     Estado_do_inversor: nomeado(ESTADOS, r.Estado_do_inversor),
     Classificacao: nomeado(CLASSES, r.Classificacao),
     environment: { Temperatura_C: r.Temperatura_C, Umidade_pct: r.Umidade_porcentagem, Solar_W_m2: r.Solar_W_m2, Producao_diaria_ativa_kWh: r.Producao_diaria_ativa_kWh },
@@ -144,7 +144,7 @@ async function sensoresAtual() {
     Temperatura_C: num(dado.Temperatura_C), Umidade_pct: num(dado.Umidade_pct),
     ca_valida: bool(dado.ca_valida), cc_valida: bool(dado.cc_valida), dht_valido: bool(dado.dht_valido),
     Irradiancia_W_m2: num(solar?.Irradiancia_W_m2), Irradiacao_Diaria_Wh_m2: num(solar?.Irradiacao_Diaria_Wh_m2), Tensao_CMP3_mV: num(solar?.Tensao_CMP3_mV),
-    source: { type: "firebase" }, registradoEm: ts === null ? null : horaSP(new Date(ts)), consultadoEm: horaSP(new Date()),
+    registradoEm: ts === null ? null : horaSP(new Date(ts)), consultadoEm: horaSP(new Date()),
   };
   const medidas = ["Temperatura_C", "Umidade_pct", "Tensao_CA", "Corrente_CA", "Potencia_CA_W", "Potencia_Aparente_CA_VA", "Fator_Potencia_CA", "Energia_CA_kWh", "Tensao_CC", "Corrente_CC", "Potencia_CC_W", "Energia_CC_kWh"];
   if (medidas.every((k) => res[k] === null)) throw new Error("O Firebase não forneceu medições numéricas válidas.");

@@ -55,7 +55,7 @@ function mapaDeCalor(buckets) {
 }
 
 // Dias em que um dos ESP32 ficou fora do ar durante o sol dão rendimento falso (zerado ou inflado).
-export function diasCompletos(buckets) {
+function diasCompletos(buckets) {
   const dias = new Map();
   for (const [t, , pca, irr] of buckets) {
     if (!(pca > 50 || irr > 50)) continue;
@@ -68,7 +68,7 @@ export function diasCompletos(buckets) {
   return new Set([...dias].filter(([, d]) => d.ambos >= d.total * 0.9).map(([dia]) => dia));
 }
 
-export function montarSensor({ buckets, dias }) {
+function montarSensor({ buckets, dias }) {
   const completos = diasCompletos(buckets);
   const tempo = [], pcc = [], pca = [], irr = [];
   let anterior;
