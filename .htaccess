@@ -1,0 +1,6 @@
+# Sem isto o InfinityFree manda o navegador guardar a versao antiga por 30 dias.
+<IfModule mod_headers.c>
+  <FilesMatch "\.(html|js|css)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>
